@@ -23,6 +23,7 @@ from models import db
 from models.detection import DetectionHistory, Feedback, UploadedImage
 from models.disease import Disease, Plant
 from ml.predict import get_model_status, predictor
+from ml.preprocess import analyze_leaf_visual_pathology
 from utils.image_validator import ImageValidationError, validate_and_save_image
 from utils.security import log_event
 
@@ -227,6 +228,10 @@ def view_result(detection_code: str):
         if d_match and d_match not in candidate_diseases:
             candidate_diseases.append(d_match)
 
+    visual_analysis = {}
+    if detection.uploaded_image and os.path.exists(detection.uploaded_image.file_path):
+        visual_analysis = analyze_leaf_visual_pathology(detection.uploaded_image.file_path)
+
     return render_template(
         "result.html",
         detection=detection,
@@ -234,6 +239,7 @@ def view_result(detection_code: str):
         existing_feedback=existing_feedback,
         plants=plants,
         candidate_diseases=candidate_diseases,
+        visual_analysis=visual_analysis,
     )
 
 

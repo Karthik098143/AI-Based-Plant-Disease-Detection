@@ -517,3 +517,23 @@ def test_banana_crop_selected_and_reanalyze(client, test_env):
     )
     assert res_re.status_code == 200
     assert b"Updated diagnosis using Banana classifier" in res_re.data
+
+
+def test_visual_pathology_analyzer_for_chlorosis_and_necrosis(tmp_path):
+    """Verify pixel-level OpenCV visual analyzer detects chlorosis, necrosis, and green tissue."""
+    from ml.preprocess import analyze_leaf_visual_pathology
+
+    arr = np.zeros((224, 224, 3), dtype=np.uint8)
+    arr[:, :] = (40, 145, 50)            # Green leaf tissue
+    arr[30:170, 30:170] = (230, 215, 45) # Yellow chlorosis
+    arr[70:140, 70:140] = (85, 55, 30)   # Brown necrotic patch (~9.8%)
+    img_path = tmp_path / "chlorosis_leaf.jpg"
+    Image.fromarray(arr, mode="RGB").save(img_path, format="JPEG")
+
+    res = analyze_leaf_visual_pathology(str(img_path))
+    assert res["metrics"]["green_pct"] > 20.0
+    assert res["metrics"]["yellow_pct"] > 15.0
+    assert res["metrics"]["brown_pct"] > 5.0
+    assert "chlorosis" in res["possible_identification"].lower()
+    assert len(res["symptoms"]) >= 3
+    assert len(res["causes"]) >= 2

@@ -15,6 +15,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 from models.detection import DetectionHistory
+from ml.preprocess import analyze_leaf_visual_pathology
 
 
 PRIMARY_GREEN = colors.HexColor("#14532d")
@@ -296,6 +297,33 @@ def generate_detection_pdf(detection: DetectionHistory, output_path: str) -> str
 
         elements.append(Paragraph("When to Consult an Agricultural Expert", section_style))
         elements.append(Paragraph(escape(disease.expert_consultation_advice), body_style))
+    else:
+        visual = {}
+        if detection.uploaded_image and os.path.exists(detection.uploaded_image.file_path):
+            visual = analyze_leaf_visual_pathology(detection.uploaded_image.file_path)
+        if visual:
+            elements.append(Paragraph("Visual Leaf Pathology Assessment", section_style))
+            m = visual.get("metrics", {})
+            elements.append(
+                Paragraph(
+                    f"<b>Measured Surface Breakdown:</b> Healthy Green: {m.get('green_pct', 0)}% | "
+                    f"Yellowing/Chlorosis: {m.get('yellow_pct', 0)}% | "
+                    f"Brown/Necrotic: {m.get('brown_pct', 0)}% | Pale/Mildew: {m.get('white_pct', 0)}%",
+                    body_style,
+                )
+            )
+            elements.append(Paragraph(f"<b>Disease Description:</b> {escape(visual.get('description', ''))}", body_style))
+            elements.append(Paragraph("<b>Main Symptoms:</b>", body_style))
+            for idx, sym in enumerate(visual.get("symptoms", []), start=1):
+                elements.append(Paragraph(f"{idx}. {escape(sym)}", body_style))
+            elements.append(Paragraph("<b>Possible Causes:</b>", body_style))
+            for cause in visual.get("causes", []):
+                elements.append(Paragraph(f"&bull; {escape(cause)}", body_style))
+            elements.append(Paragraph(f"<b>Possible Identification:</b> {escape(visual.get('possible_identification', ''))}", body_style))
+            elements.append(Paragraph(f"<b>Impact on the Plant:</b> {escape(visual.get('impact', ''))}", body_style))
+            elements.append(Paragraph("<b>Recommended Care &amp; Next Steps:</b>", body_style))
+            for step in visual.get("care_steps", []):
+                elements.append(Paragraph(f"&bull; {escape(step)}", body_style))
 
     # Mandatory Academic & Agronomic Disclaimer
     elements.append(Spacer(1, 0.4 * cm))

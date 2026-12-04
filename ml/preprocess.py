@@ -100,6 +100,156 @@ def check_leaf_visual_heuristics(image_path: str) -> dict:
     }
 
 
+def analyze_leaf_visual_pathology(image_path: str) -> dict:
+    """Measure real OpenCV HSV/RGB leaf health, chlorosis, necrosis, and mildew indicators
+    directly from the uploaded image and build an honest, pixel-grounded visual assessment.
+    """
+    bgr = cv2.imread(image_path)
+    if bgr is None:
+        return {}
+
+    resized = cv2.resize(bgr, IMAGE_SIZE)
+    hsv = cv2.cvtColor(resized, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+
+    # Focus pixel percentages on foreground leaf-like / colored pixels (exclude pure white/black bg)
+    fg_mask = (v >= 20) & ((s >= 18) | (v <= 220))
+    fg_count = int(np.sum(fg_mask)) or 1
+
+    # Healthy green chlorophyll area (Hue 36..88, moderate+ saturation)
+    green_mask = fg_mask & (h >= 36) & (h <= 88) & (s >= 30) & (v >= 35)
+    # Yellowing / chlorosis (Hue 18..35, bright yellow-green to yellow)
+    yellow_mask = fg_mask & (h >= 18) & (h < 36) & (s >= 38) & (v >= 80)
+    # Brown / dark necrotic spots & edge drying (Hue 4..24 low/mid value, or dark spots within foliage)
+    brown_mask = fg_mask & (
+        ((h >= 4) & (h <= 25) & (s >= 25) & (v >= 20) & (v < 155))
+        | ((s >= 20) & (v >= 18) & (v < 65))
+    )
+    # Pale / whitish powdery coating (low saturation, high brightness on leaf)
+    white_mildew_mask = fg_mask & (s < 28) & (v >= 175) & (v <= 242)
+
+    green_pct = round(float(np.sum(green_mask) / fg_count) * 100.0, 1)
+    yellow_pct = round(float(np.sum(yellow_mask) / fg_count) * 100.0, 1)
+    brown_pct = round(float(np.sum(brown_mask) / fg_count) * 100.0, 1)
+    white_pct = round(float(np.sum(white_mildew_mask) / fg_count) * 100.0, 1)
+
+    has_chlorosis = yellow_pct >= 8.0
+    has_necrosis = brown_pct >= 5.0
+    has_interveinal = has_chlorosis and green_pct >= 12.0
+    has_powdery = white_pct >= 10.0 and green_pct >= 15.0
+
+    # Construct real visual description & symptoms strictly from measured pixel evidence
+    observed_traits = []
+    if has_chlorosis:
+        observed_traits.append(f"leaf yellowing / chlorosis ({yellow_pct}%)")
+    if has_necrosis:
+        observed_traits.append(f"brown and dark necrotic patches ({brown_pct}%)")
+    if has_powdery:
+        observed_traits.append(f"pale whitish surface patches ({white_pct}%)")
+    if green_pct >= 15.0:
+        observed_traits.append(f"retained green veins / lamina ({green_pct}%)")
+
+    if not observed_traits:
+        observed_traits.append(f"foliage surface variation (green {green_pct}%, lesion tones {round(yellow_pct + brown_pct, 1)}%)")
+
+    if has_chlorosis or has_necrosis or has_powdery:
+        description = (
+            f"Visual image analysis detected {', '.join(observed_traits)}. "
+            + (
+                "The pattern of retained green tissue/veins contrasted against yellowing areas and dark patches "
+                if has_interveinal
+                else "These surface discolorations and lesions "
+            )
+            + "indicates the plant may be experiencing a foliar pathogen infection, pest stress, or nutrient deficiency."
+        )
+    else:
+        description = (
+            f"Visual image analysis shows predominantly green foliage ({green_pct}%) with minimal yellowing "
+            f"({yellow_pct}%) or dark necrotic spotting ({brown_pct}%). No severe visual stress markers dominate the leaf blade."
+        )
+
+    symptoms = []
+    if has_chlorosis:
+        symptoms.append(f"Yellowing of leaf tissue (chlorosis measured across ~{yellow_pct}% of leaf area).")
+    if has_necrosis:
+        symptoms.append(f"Brown and dark necrotic spots or patches on leaf surfaces (~{brown_pct}%).")
+    if has_interveinal:
+        symptoms.append("Green veins contrasting with surrounding yellowed interveinal areas.")
+    if has_necrosis or has_chlorosis:
+        symptoms.append("Potential drying, curling, or stress along affected leaf margins.")
+    if has_powdery:
+        symptoms.append(f"Pale or whitish surface discoloration (~{white_pct}%), consistent with powdery mildew or residue.")
+    if not symptoms:
+        symptoms.append(f"Mostly uniform green leaf lamina ({green_pct}%) with low visible lesion coverage.")
+    symptoms.append("Reduced photosynthetic efficiency if symptoms expand across upper canopy leaves.")
+
+    causes = []
+    if has_necrosis:
+        causes.append("Fungal or bacterial leaf spot / blight infection.")
+    if has_interveinal:
+        causes.append("Magnesium, iron, or potassium nutrient deficiency (interveinal chlorosis).")
+    if has_chlorosis or has_necrosis:
+        causes.append("Poor soil nutrient availability or pH imbalance.")
+        causes.append("Irregular watering, root waterlogging, or drought stress.")
+    if has_powdery:
+        causes.append("Powdery mildew fungus favored by humid nights and shaded airflow.")
+    if not causes:
+        causes.append("Mild environmental variation or early-stage physiological stress.")
+
+    if has_interveinal and has_necrosis:
+        possible_id = (
+            "Interveinal chlorosis with leaf necrosis—potentially associated with magnesium/potassium deficiency "
+            "or fungal leaf spot. The exact cause cannot be confirmed from a single image alone."
+        )
+    elif has_necrosis and not has_chlorosis:
+        possible_id = (
+            "Foliar necrotic spotting/lesions—commonly associated with fungal leaf spot, anthracnose, or early blight. "
+            "Exact pathogen confirmation requires crop context or lab inspection."
+        )
+    elif has_chlorosis:
+        possible_id = (
+            "Foliar chlorosis (yellowing)—often linked to nitrogen/magnesium/iron deficiency, water stress, "
+            "or early viral/vascular stress."
+        )
+    elif has_powdery:
+        possible_id = (
+            "Surface pale/powdery discoloration—consistent with powdery mildew or mineral/spray residue."
+        )
+    else:
+        possible_id = (
+            "Predominantly healthy green foliage with low visible lesion burden. Continue routine scouting."
+        )
+
+    impact = (
+        "If the condition spreads, it can reduce chlorophyll photosynthesis, weaken plant vigor, cause premature leaf drop, "
+        "and decrease overall crop yield."
+        if (has_chlorosis or has_necrosis or has_powdery)
+        else "Minimal immediate impact detected; maintain balanced irrigation, nutrition, and weekly field scouting."
+    )
+
+    care_steps = [
+        "Prune and dispose of heavily spotted or drying older leaves to slow potential fungal spread.",
+        "Water consistently at the soil base in the morning; avoid wetting foliage late in the day.",
+        "Check soil drainage and pH, and consider a balanced NPK + micronutrient (Mg/K/Fe) soil test if yellowing persists.",
+        "Confirm severe or spreading symptoms with a local agricultural extension officer before applying registered fungicides or bactericides.",
+    ]
+
+    return {
+        "metrics": {
+            "green_pct": green_pct,
+            "yellow_pct": yellow_pct,
+            "brown_pct": brown_pct,
+            "white_pct": white_pct,
+        },
+        "description": description,
+        "symptoms": symptoms,
+        "causes": causes,
+        "possible_identification": possible_id,
+        "impact": impact,
+        "care_steps": care_steps,
+    }
+
+
 def discover_image_dataset(dataset_dir: str) -> Tuple[List[str], List[int], List[str]]:
     """Scan a PlantVillage-style folder-per-class directory into file paths and integer labels."""
     if not os.path.isdir(dataset_dir):

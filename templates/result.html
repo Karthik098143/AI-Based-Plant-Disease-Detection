@@ -167,6 +167,40 @@
 
         <!-- Right Column -->
         <div class="col-lg-7">
+            {% if visual_analysis and visual_analysis.metrics %}
+            <div class="agro-card p-4 mb-4">
+                <h6 class="fw-bold text-muted text-uppercase small mb-3">
+                    <i class="fa-solid fa-eye text-success me-1"></i> Measured Leaf Surface Breakdown (OpenCV)
+                </h6>
+                <div class="row g-2 text-center small">
+                    <div class="col-3">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="fw-bold fs-5 text-success">{{ visual_analysis.metrics.green_pct }}%</div>
+                            <div class="text-muted" style="font-size:0.75rem;">Healthy Green</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="fw-bold fs-5 text-warning-emphasis">{{ visual_analysis.metrics.yellow_pct }}%</div>
+                            <div class="text-muted" style="font-size:0.75rem;">Yellowing</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="fw-bold fs-5 text-danger">{{ visual_analysis.metrics.brown_pct }}%</div>
+                            <div class="text-muted" style="font-size:0.75rem;">Brown / Necrotic</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="fw-bold fs-5 text-secondary">{{ visual_analysis.metrics.white_pct }}%</div>
+                            <div class="text-muted" style="font-size:0.75rem;">Pale / Mildew</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
             {% if disease %}
             <div class="agro-card p-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -237,10 +271,49 @@
                 </p>
             </div>
             {% else %}
+            {% if visual_analysis %}
             <div class="agro-card p-4 mb-4">
-                <h5 class="fw-bold mb-2">Identify Your Crop to Load Full Care &amp; Solution</h5>
+                <span class="badge badge-warning-soft px-2 py-1 mb-2">Real-Time Visual Leaf Assessment</span>
+                <h4 class="fw-bold text-success mb-2">Disease Description</h4>
+                <p class="small text-dark mb-3">{{ visual_analysis.description }}</p>
+
+                <h5 class="fw-bold text-success mt-3 mb-2">Main Symptoms</h5>
+                <ol class="small text-muted d-grid gap-1 mb-3">
+                    {% for sym in visual_analysis.symptoms %}
+                    <li>{{ sym }}</li>
+                    {% endfor %}
+                </ol>
+
+                <h5 class="fw-bold text-success mt-3 mb-2">Possible Causes</h5>
+                <ul class="small text-muted d-grid gap-1 mb-3">
+                    {% for c in visual_analysis.causes %}
+                    <li>{{ c }}</li>
+                    {% endfor %}
+                </ul>
+
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-warning mb-3">
+                    <div class="small fw-bold text-dark">Possible Identification</div>
+                    <p class="small text-muted mb-0 mt-1">{{ visual_analysis.possible_identification }}</p>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-danger mb-3">
+                    <div class="small fw-bold text-dark">Impact on the Plant</div>
+                    <p class="small text-muted mb-0 mt-1">{{ visual_analysis.impact }}</p>
+                </div>
+
+                <h5 class="fw-bold text-success mt-3 mb-2">Recommended Care &amp; Next Steps</h5>
+                <ul class="small text-muted d-grid gap-1 mb-0">
+                    {% for step in visual_analysis.care_steps %}
+                    <li>{{ step }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-2">Select Crop Species for Targeted AI Analysis</h5>
                 <p class="small text-muted mb-3">
-                    Select the plant species for this leaf image to run our crop-specific classifier and load full symptoms, prevention, and treatment recommendations:
+                    Choose the plant species for this photo to run crop-specific classification (e.g. Banana, Tomato, Apple) or search live agronomic guides:
                 </p>
                 <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="d-flex flex-wrap gap-2 mb-3">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
