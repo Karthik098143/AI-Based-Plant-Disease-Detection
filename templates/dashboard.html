@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AgroVision AI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Welcome Banner -->
+    <div class="agro-card p-4 mb-4" style="background: linear-gradient(135deg, #14532d 0%, #166534 100%); color: #fff;">
+        <div class="row align-items-center gy-3">
+            <div class="col-lg-8">
+                <h2 class="fw-bold mb-1">Welcome back, {{ current_user.full_name }}</h2>
+                <p class="mb-0 text-white-50">
+                    Monitor your leaf scan activity, crop health breakdown, and download diagnostic reports.
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <a href="{{ url_for('detection.detect') }}" class="btn btn-agro btn-lg px-4">
+                    <i class="fa-solid fa-camera me-2"></i> Quick Leaf Scan
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if not model_status.model_ready %}
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
+        <i class="fa-solid fa-circle-info me-2"></i>
+        {% if model_status.demo_mode %}
+        <strong>Demo Preview Mode Enabled:</strong> No trained MobileNetV2 weights detected yet; detections currently produce simulated demo previews. Train on PlantVillage using <code>python ml/train.py</code> for live classification.
+        {% else %}
+        <strong>Model Setup Needed:</strong> Trained MobileNetV2 weights are not yet saved at <code>ml/model/plant_disease_mobilenetv2.keras</code>. Run <code>python ml/train.py</code> after placing PlantVillage folders in <code>ml/dataset/</code>.
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-muted">TOTAL SCANS</span>
+                    <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-microscope"></i></span>
+                </div>
+                <div class="fs-2 fw-bold">{{ total_scans }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-muted">HEALTHY LEAVES</span>
+                    <span class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fa-solid fa-circle-check"></i></span>
+                </div>
+                <div class="fs-2 fw-bold text-success">{{ healthy_count }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-muted">DISEASED LEAVES</span>
+                    <span class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="fa-solid fa-biohazard"></i></span>
+                </div>
+                <div class="fs-2 fw-bold text-danger">{{ diseased_count }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-muted">LOW CONFIDENCE</span>
+                    <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                </div>
+                <div class="fs-2 fw-bold text-warning">{{ low_conf_count }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="agro-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-column text-success me-2"></i>Scans by Crop</h5>
+                {% if crop_labels %}
+                <canvas id="userCropChart" height="140"></canvas>
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="fa-solid fa-seedling fa-2x mb-2 opacity-50"></i>
+                    <p class="mb-2">No scans recorded yet.</p>
+                    <a href="{{ url_for('detection.detect') }}" class="btn btn-agro btn-sm">Upload First Leaf</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="agro-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-success me-2"></i>Health Breakdown</h5>
+                {% if total_scans > 0 %}
+                <canvas id="userStatusChart" height="180"></canvas>
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <p class="mb-0">Health distribution will appear after your first scan.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Detection History -->
+    <div class="agro-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left text-success me-2"></i>Recent Detection History</h5>
+            <a href="{{ url_for('history.list_history') }}" class="btn btn-agro-outline btn-sm">View All</a>
+        </div>
+
+        {% if recent_detections %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Leaf</th>
+                        <th>Detection ID</th>
+                        <th>Crop</th>
+                        <th>Prediction</th>
+                        <th>Confidence</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for det in recent_detections %}
+                    <tr>
+                        <td>
+                            <img src="{{ url_for('detection.serve_uploaded_image', filename=det.uploaded_image.stored_filename) }}" class="thumb-sm" alt="Leaf">
+                        </td>
+                        <td class="fw-semibold small">{{ det.detection_code }}</td>
+                        <td>{{ det.predicted_plant_name }}</td>
+                        <td>
+                            {{ det.predicted_disease_name }}
+                            {% if det.is_demo_prediction %}
+                            <span class="badge bg-warning text-dark ms-1">DEMO</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ "%.1f"|format(det.confidence_percent) }}%</td>
+                        <td>
+                            {% if det.health_status == 'Healthy' %}
+                            <span class="badge badge-healthy">Healthy</span>
+                            {% elif det.health_status == 'Diseased' %}
+                            <span class="badge badge-diseased">Diseased</span>
+                            {% else %}
+                            <span class="badge badge-warning-soft">{{ det.health_status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ det.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="text-end">
+                            <a href="{{ url_for('detection.view_result', detection_code=det.detection_code) }}" class="btn btn-sm btn-outline-success">View</a>
+                            <a href="{{ url_for('history.download_report', detection_code=det.detection_code) }}" class="btn btn-sm btn-outline-dark" title="Download PDF">
+                                <i class="fa-solid fa-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+            <p class="mb-2">You have not performed any disease detections yet.</p>
+            <a href="{{ url_for('detection.detect') }}" class="btn btn-agro">Start Leaf Detection</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const cropLabels = {{ crop_labels|tojson }};
+    const cropCounts = {{ crop_counts|tojson }};
+    const cropCanvas = document.getElementById("userCropChart");
+    if (cropCanvas && cropLabels.length) {
+        new Chart(cropCanvas, {
+            type: "bar",
+            data: {
+                labels: cropLabels,
+                datasets: [{
+                    label: "Scans",
+                    data: cropCounts,
+                    backgroundColor: "#16a34a",
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+
+    const statusCanvas = document.getElementById("userStatusChart");
+    if (statusCanvas) {
+        new Chart(statusCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["Healthy", "Diseased", "Low Confidence / Review"],
+                datasets: [{
+                    data: [{{ healthy_count }}, {{ diseased_count }}, {{ low_conf_count }}],
+                    backgroundColor: ["#16a34a", "#dc2626", "#f59e0b"]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: "bottom" } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

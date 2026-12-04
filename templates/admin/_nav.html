@@ -1,0 +1,38 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <span class="text-success fw-semibold small text-uppercase">Administration Console</span>
+        <h2 class="fw-bold mb-0">{% block admin_heading %}System Overview{% endblock %}</h2>
+    </div>
+    <ul class="nav admin-subnav gap-2">
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.admin_dashboard' %}active{% endif %}" href="{{ url_for('admin.admin_dashboard') }}">
+                <i class="fa-solid fa-chart-pie me-1"></i> Overview
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.manage_users' %}active{% endif %}" href="{{ url_for('admin.manage_users') }}">
+                <i class="fa-solid fa-users me-1"></i> Users
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.manage_plants' %}active{% endif %}" href="{{ url_for('admin.manage_plants') }}">
+                <i class="fa-solid fa-seedling me-1"></i> Plants
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint in ['admin.manage_diseases', 'admin.edit_disease'] %}active{% endif %}" href="{{ url_for('admin.manage_diseases') }}">
+                <i class="fa-solid fa-virus me-1"></i> Diseases
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.view_detections' %}active{% endif %}" href="{{ url_for('admin.view_detections') }}">
+                <i class="fa-solid fa-microscope me-1"></i> Detections
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'admin.view_logs' %}active{% endif %}" href="{{ url_for('admin.view_logs') }}">
+                <i class="fa-solid fa-clipboard-list me-1"></i> Audit Logs
+            </a>
+        </li>
+    </ul>
+</div>

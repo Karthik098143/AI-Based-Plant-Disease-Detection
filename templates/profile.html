@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}My Profile — AgroVision AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row g-4 justify-content-center">
+        <div class="col-lg-6">
+            <div class="agro-card p-4 h-100">
+                <h4 class="fw-bold mb-3"><i class="fa-solid fa-user-pen text-success me-2"></i>Profile Details</h4>
+                <form method="post" action="{{ url_for('auth.profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="form_action" value="update_profile">
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Email Address</label>
+                        <input type="email" class="form-control bg-light" value="{{ current_user.email }}" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Role</label>
+                        <input type="text" class="form-control bg-light" value="{{ current_user.role_name|upper }}" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label for="full_name" class="form-label small fw-semibold">Full Name</label>
+                        <input type="text" class="form-control" id="full_name" name="full_name" value="{{ current_user.full_name }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="phone" class="form-label small fw-semibold">Phone</label>
+                        <input type="text" class="form-control" id="phone" name="phone" value="{{ current_user.phone or '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="location" class="form-label small fw-semibold">Location</label>
+                        <input type="text" class="form-control" id="location" name="location" value="{{ current_user.location or '' }}">
+                    </div>
+                    <button type="submit" class="btn btn-agro">Save Profile Changes</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="agro-card p-4 h-100">
+                <h4 class="fw-bold mb-3"><i class="fa-solid fa-lock text-success me-2"></i>Change Password</h4>
+                <form method="post" action="{{ url_for('auth.profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="form_action" value="change_password">
+
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label small fw-semibold">Current Password</label>
+                        <input type="password" class="form-control" id="current_password" name="current_password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label small fw-semibold">New Password</label>
+                        <input type="password" class="form-control" id="new_password" name="new_password" minlength="8" required>
+                        <div class="form-text">Minimum 8 characters with letters and numbers.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirm_password" class="form-label small fw-semibold">Confirm New Password</label>
+                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" minlength="8" required>
+                    </div>
+                    <button type="submit" class="btn btn-agro-outline">Update Password</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

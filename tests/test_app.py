@@ -1,0 +1,393 @@
+"""Comprehensive functional test suite for AI-Based Plant Disease Detection System."""
+
+import io
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+from PIL import Image
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from app import create_app  # noqa: E402
+from config import TestingConfig  # noqa: E402
+from database.seed_data import seed_database  # noqa: E402
+from models import db  # noqa: E402
+from models.detection import DetectionHistory, Feedback, SystemLog  # noqa: E402
+from models.disease import Disease, Plant  # noqa: E402
+from models.user import User  # noqa: E402
+
+
+def _make_leaf_image_bytes(color=(38, 138, 52), size=(240, 240), fmt="JPEG") -> io.BytesIO:
+    """Create a realistic green leaf-toned test image with texture variance."""
+    arr = np.zeros((size[1], size[0], 3), dtype=np.uint8)
+    arr[:, :] = color
+    # Add natural texture & leaf-vein pattern so Laplacian blur/variance check passes
+    rng = np.random.default_rng(42)
+    noise = rng.integers(-18, 19, size=arr.shape, dtype=np.int16)
+    arr = np.clip(arr.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+    arr[size[1] // 2 - 2 : size[1] // 2 + 2, 20:-20] = (140, 190, 95)
+
+    buf = io.BytesIO()
+    Image.fromarray(arr, mode="RGB").save(buf, format=fmt)
+    buf.seek(0)
+    return buf
+
+
+@pytest.fixture()
+def test_env(tmp_path):
+    """Create isolated Flask app, SQLite test DB, temp upload/report dirs, and seeded data."""
+    class LocalTestConfig(TestingConfig):
+        UPLOAD_FOLDER = str(tmp_path / "uploads")
+        REPORT_FOLDER = str(tmp_path / "reports")
+        MODEL_DIR = str(tmp_path / "model")
+        MODEL_PATH = str(tmp_path / "model" / "plant_disease_mobilenetv2.keras")
+        CLASS_INDEX_PATH = str(tmp_path / "model" / "class_indices.json")
+        METRICS_PATH = str(tmp_path / "model" / "evaluation_metrics.json")
+        DEMO_MODE = False
+
+    app = create_app(LocalTestConfig)
+    with app.app_context():
+        db.create_all()
+        seed_database()
+        yield app, tmp_path
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture()
+def client(test_env):
+    app, _ = test_env
+    return app.test_client()
+
+
+def _login(client, email, password):
+    return client.post(
+        "/login",
+        data={"email": email, "password": password},
+        follow_redirects=True,
+    )
+
+
+def test_seed_data_and_public_pages(client):
+    """Verify guest pages render and database seeded 20 crops and 65 disease profiles."""
+    res = client.get("/")
+    assert res.status_code == 200
+    assert b"AI-Based Plant Disease Detection System" in res.data
+    assert b"Tomato" in res.data
+    assert b"Rice" in res.data
+    assert b"Wheat" in res.data
+    assert b"Cotton" in res.data
+    assert b"Coffee" in res.data
+
+    res_lib = client.get("/diseases")
+    assert res_lib.status_code == 200
+    assert b"Tomato Early Blight" in res_lib.data
+    assert b"Rice Leaf Blast" in res_lib.data
+
+    res_cat = client.get("/diseases?crop_category=Cereal")
+    assert res_cat.status_code == 200
+    assert b"Wheat Leaf (Brown) Rust" in res_cat.data
+
+    res_api = client.get("/api/diseases?plant=Potato")
+    assert res_api.status_code == 200
+    payload = res_api.get_json()
+    assert payload["count"] == 3
+
+    res_all_api = client.get("/api/diseases")
+    assert res_all_api.status_code == 200
+    assert res_all_api.get_json()["count"] == 65
+
+
+def test_registration_login_logout_and_profile(client, test_env):
+    """Test user registration, validation, login, profile update, and logout."""
+    # Weak password rejected
+    res_weak = client.post(
+        "/register",
+        data={
+            "full_name": "Test Farmer",
+            "email": "newfarmer@example.com",
+            "password": "short",
+            "confirm_password": "short",
+        },
+        follow_redirects=True,
+    )
+    assert b"at least 8 characters" in res_weak.data
+
+    # Valid registration
+    res_reg = client.post(
+        "/register",
+        data={
+            "full_name": "Priya Grower",
+            "email": "priya@example.com",
+            "phone": "+91-9000011111",
+            "location": "Salem, TN",
+            "password": "StrongPass123",
+            "confirm_password": "StrongPass123",
+        },
+        follow_redirects=True,
+    )
+    assert res_reg.status_code == 200
+    assert b"Registration successful" in res_reg.data
+
+    # Login
+    res_login = _login(client, "priya@example.com", "StrongPass123")
+    assert res_login.status_code == 200
+    assert b"Welcome back, Priya Grower" in res_login.data
+
+    # Update profile
+    res_prof = client.post(
+        "/profile",
+        data={
+            "form_action": "update_profile",
+            "full_name": "Priya S.",
+            "phone": "+91-9000022222",
+            "location": "Erode, TN",
+        },
+        follow_redirects=True,
+    )
+    assert b"Profile details updated" in res_prof.data
+
+    # Logout
+    res_out = client.post("/logout", follow_redirects=True)
+    assert b"signed out safely" in res_out.data
+
+
+def test_role_based_access_control(client):
+    """Verify guest and regular user cannot access admin or protected routes."""
+    # Guest redirected from protected routes
+    assert client.get("/dashboard").status_code == 302
+    assert client.get("/detect").status_code == 302
+    assert client.get("/history").status_code == 302
+    assert client.get("/admin/").status_code == 302
+
+    # Regular user receives 403 on admin routes
+    _login(client, "user@agrovision.local", "Farmer@123")
+    assert client.get("/admin/").status_code == 403
+    assert client.get("/admin/users").status_code == 403
+
+
+def test_invalid_image_rejection_and_setup_mode(client):
+    """Verify invalid uploads are rejected and untrained model shows setup warning."""
+    _login(client, "user@agrovision.local", "Farmer@123")
+
+    # Spoofed text file with .jpg extension
+    fake_img = (io.BytesIO(b"not really an image payload"), "fake_leaf.jpg")
+    res_fake = client.post(
+        "/detect",
+        data={"leaf_image": fake_img},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert b"corrupted or not a valid image" in res_fake.data
+
+    # Unsupported extension (.gif)
+    gif_buf = _make_leaf_image_bytes(fmt="GIF")
+    res_gif = client.post(
+        "/detect",
+        data={"leaf_image": (gif_buf, "leaf.gif")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert b"Unsupported file format" in res_gif.data
+
+    # Valid image when model is not trained and DEMO_MODE=false
+    jpg_buf = _make_leaf_image_bytes(fmt="JPEG")
+    res_valid = client.post(
+        "/detect",
+        data={"leaf_image": (jpg_buf, "tomato_leaf.jpg")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert b"Trained MobileNetV2 model weights were not found" in res_valid.data
+
+
+def test_demo_mode_detection_history_pdf_and_delete(client, test_env):
+    """Test leaf detection in explicit DEMO_MODE, result view, feedback, history, PDF report, and delete."""
+    app, _ = test_env
+    app.config["DEMO_MODE"] = True
+
+    _login(client, "user@agrovision.local", "Farmer@123")
+
+    # Run REST API detection in explicit DEMO_MODE
+    jpg_buf = _make_leaf_image_bytes(fmt="JPEG")
+    res_api = client.post(
+        "/api/detect",
+        data={"leaf_image": (jpg_buf, "sample_tomato.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert res_api.status_code == 200
+    data = res_api.get_json()
+    assert data["ok"] is True
+    assert data["is_demo_prediction"] is True
+    det_code = data["detection_code"]
+
+    # View result page and verify explicit demo warning + confidence + knowledge sections
+    res_result = client.get(f"/result/{det_code}")
+    assert res_result.status_code == 200
+    assert det_code.encode() in res_result.data
+    assert b"DEMO MODE OUTPUT" in res_result.data
+    assert b"When to Consult an Agricultural Expert" in res_result.data
+
+    # Submit feedback
+    res_fb = client.post(
+        f"/result/{det_code}/feedback",
+        data={"rating": "5", "is_accurate": "yes", "comments": "Accurate screening."},
+        follow_redirects=True,
+    )
+    assert b"Thank you! Your feedback" in res_fb.data
+
+    # View history and filter
+    res_hist = client.get("/history")
+    assert res_hist.status_code == 200
+    assert det_code.encode() in res_hist.data
+
+    # Download PDF report and verify PDF magic header
+    res_pdf = client.get(f"/history/{det_code}/report")
+    assert res_pdf.status_code == 200
+    assert res_pdf.mimetype == "application/pdf"
+    assert res_pdf.data.startswith(b"%PDF-")
+
+    # Delete history record
+    res_del = client.post(f"/history/{det_code}/delete", follow_redirects=True)
+    assert res_del.status_code == 200
+    assert b"has been deleted" in res_del.data
+
+
+def test_preprocessing_and_confidence_thresholds(tmp_path):
+    """Verify 224x224 MobileNetV2 preprocessing, OpenCV leaf checks, and confidence thresholds."""
+    from ml.preprocess import check_leaf_visual_heuristics, preprocess_image_for_mobilenet
+    from ml.predict import PlantDiseasePredictor
+
+    img_path = tmp_path / "leaf.jpg"
+    img_path.write_bytes(_make_leaf_image_bytes(fmt="JPEG").getvalue())
+
+    tensor = preprocess_image_for_mobilenet(str(img_path))
+    assert tensor.shape == (1, 224, 224, 3)
+    assert tensor.dtype == np.float32
+    assert float(tensor.min()) >= -1.0 and float(tensor.max()) <= 1.0
+
+    heuristics = check_leaf_visual_heuristics(str(img_path))
+    assert heuristics["valid"] is True
+    assert heuristics["foliage_ratio"] > 0.5
+
+    # Test confidence gate thresholds using an injected Keras-compatible predictor interface
+    model_file = tmp_path / "dummy.keras"
+    class_file = tmp_path / "classes.json"
+    model_file.write_bytes(b"placeholder")
+    class_file.write_text(json.dumps({"0": "Tomato___Early_blight", "1": "Tomato___healthy"}))
+
+    class StubModel:
+        def __init__(self, probs):
+            self._probs = np.array([probs], dtype=np.float32)
+
+        def predict(self, _x, verbose=0):
+            return self._probs
+
+    local_pred = PlantDiseasePredictor()
+    local_pred._loaded_model_path = str(model_file)
+    local_pred._class_indices = {0: "Tomato___Early_blight", 1: "Tomato___healthy"}
+
+    # High confidence diseased
+    local_pred._model = StubModel([0.91, 0.09])
+    r_high = local_pred.predict(str(img_path), str(model_file), str(class_file))
+    assert r_high.is_demo_prediction is False
+    assert r_high.health_status == "Diseased"
+    assert r_high.is_low_confidence is False
+
+    # Low confidence (< 0.60, >= 0.35)
+    local_pred._model = StubModel([0.52, 0.48])
+    r_low = local_pred.predict(str(img_path), str(model_file), str(class_file))
+    assert r_low.is_low_confidence is True
+    assert r_low.is_unsupported is False
+
+    # Unsupported (< 0.35)
+    local_pred._model = StubModel([0.25, 0.75])
+    local_pred._class_indices = {0: "Tomato___Early_blight", 1: "Potato___healthy"}
+    local_pred._model = StubModel([0.20, 0.20])
+    r_unsup = local_pred.predict(str(img_path), str(model_file), str(class_file))
+    assert r_unsup.is_unsupported is True
+    assert r_unsup.health_status == "Unsupported"
+
+
+def test_admin_operations(client, test_env):
+    """Test admin dashboard, user status toggle, adding plant, and adding/editing/deleting disease."""
+    app, _ = test_env
+    _login(client, "admin@agrovision.local", "Admin@123")
+
+    assert client.get("/admin/").status_code == 200
+    assert client.get("/admin/users").status_code == 200
+    assert client.get("/admin/detections").status_code == 200
+    assert client.get("/admin/logs").status_code == 200
+
+    # Add a new plant
+    res_plant = client.post(
+        "/admin/plants",
+        data={
+            "name": "Tea",
+            "scientific_name": "Camellia sinensis",
+            "category": "Plantation",
+            "description": "Perennial plantation beverage crop.",
+        },
+        follow_redirects=True,
+    )
+    assert b"Tea" in res_plant.data
+
+    with app.app_context():
+        tea = Plant.query.filter_by(name="Tea").first()
+        assert tea is not None
+        tea_id = tea.id
+        demo_user = User.query.filter_by(email="user@agrovision.local").first()
+        demo_user_id = demo_user.id
+
+    # Toggle user active status
+    res_toggle = client.post(f"/admin/users/{demo_user_id}/toggle-status", follow_redirects=True)
+    assert b"deactivated" in res_toggle.data
+    res_toggle_back = client.post(f"/admin/users/{demo_user_id}/toggle-status", follow_redirects=True)
+    assert b"activated" in res_toggle_back.data
+
+    # Add and edit disease
+    res_dis = client.post(
+        "/admin/diseases",
+        data={
+            "plant_id": str(tea_id),
+            "class_label": "Tea___Blister_blight",
+            "name": "Tea Blister Blight",
+            "scientific_name": "Exobasidium vexans",
+            "disease_category": "Fungal",
+            "severity_level": "High",
+            "description": "Translucent blister spots on young tea shoots.",
+        },
+        follow_redirects=True,
+    )
+    assert b"Tea Blister Blight" in res_dis.data
+
+    with app.app_context():
+        tb = Disease.query.filter_by(class_label="Tea___Blister_blight").first()
+        assert tb is not None
+        tb_id = tb.id
+
+    res_edit = client.post(
+        f"/admin/diseases/{tb_id}/edit",
+        data={
+            "plant_id": str(tea_id),
+            "name": "Tea Shoot Blister Blight",
+            "scientific_name": "Exobasidium vexans",
+            "disease_category": "Fungal",
+            "severity_level": "Critical",
+            "description": "Updated blister spot description.",
+            "causes": "Fungal basidiospores.",
+            "prevention": "Shade regulation.",
+            "agricultural_practices": "Regular plucking.",
+            "expert_consultation_advice": "Consult plantation agronomist.",
+        },
+        follow_redirects=True,
+    )
+    assert b"Tea Shoot Blister Blight" in res_edit.data
+
+    res_del = client.post(f"/admin/diseases/{tb_id}/delete", follow_redirects=True)
+    assert b"Deleted disease" in res_del.data

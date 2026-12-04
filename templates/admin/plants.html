@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Manage Plants — Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="agro-card p-4">
+                <h5 class="fw-bold mb-3">Add Plant Category</h5>
+                <form method="post" action="{{ url_for('admin.manage_plants') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Plant Name</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Rice" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Scientific Name</label>
+                        <input type="text" name="scientific_name" class="form-control" placeholder="e.g. Oryza sativa">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Category</label>
+                        <select name="category" class="form-select">
+                            <option value="Vegetable">Vegetable</option>
+                            <option value="Fruit">Fruit</option>
+                            <option value="Cereal">Cereal</option>
+                            <option value="Cash Crop">Cash Crop</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="description" class="form-control" rows="3" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-agro w-100">Add Plant</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="agro-card p-4">
+                <h5 class="fw-bold mb-3">Supported Plant Categories ({{ plants|length }})</h5>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead class="table-light">
+                            <tr><th>Plant</th><th>Category</th><th>Diseases</th><th>Status</th><th class="text-end">Action</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for p in plants %}
+                            <tr>
+                                <td>
+                                    <strong>{{ p.name }}</strong>
+                                    {% if p.scientific_name %}<div class="small text-muted fst-italic">{{ p.scientific_name }}</div>{% endif %}
+                                </td>
+                                <td>{{ p.category }}</td>
+                                <td>{{ p.diseases.count() }}</td>
+                                <td><span class="badge {% if p.is_active %}badge-healthy{% else %}badge-diseased{% endif %}">{{ "Active" if p.is_active else "Disabled" }}</span></td>
+                                <td class="text-end">
+                                    <form method="post" action="{{ url_for('admin.toggle_plant', plant_id=p.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            {{ "Disable" if p.is_active else "Enable" }}
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

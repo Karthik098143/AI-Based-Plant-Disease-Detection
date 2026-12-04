@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}AI Architecture — AgroVision AI{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4">
+    <div class="container">
+        <span class="hero-pill mb-2"><i class="fa-solid fa-microchip"></i> Deep Learning Architecture</span>
+        <h1 class="fw-bold mb-1">MobileNetV2 Transfer Learning Pipeline</h1>
+        <p class="text-white-50 mb-0">How AgroVision AI processes 224&times;224 leaf tensors, checks image quality, and enforces diagnostic guardrails.</p>
+    </div>
+</section>
+
+<div class="container pb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="agro-card p-4 p-lg-5 mb-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="p-4 rounded-4 bg-light h-100 border">
+                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-crop-simple"></i></span>
+                            <h6 class="fw-bold">1. Input Preprocessing</h6>
+                            <p class="small text-muted mb-0">
+                                Validated JPG/PNG images are stripped of metadata, converted to RGB, resized to <code>224 &times; 224</code>,
+                                and normalized to <code>[-1, 1]</code>. OpenCV evaluates sharpness and foliage color ratios.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-4 rounded-4 bg-light h-100 border">
+                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-layer-group"></i></span>
+                            <h6 class="fw-bold">2. CNN Feature Extraction</h6>
+                            <p class="small text-muted mb-0">
+                                Depthwise separable convolutions and inverted residual bottlenecks in MobileNetV2 extract
+                                lesion rings, pustules, chlorosis halos, and leaf margins with low latency.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-4 rounded-4 bg-light h-100 border">
+                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-shield-halved"></i></span>
+                            <h6 class="fw-bold">3. Confidence Calibration</h6>
+                            <p class="small text-muted mb-0">
+                                GlobalAveragePooling2D, BatchNormalization, Dropout, and Softmax layers output probabilities
+                                gated at <code>0.60</code> (low confidence) and <code>0.35</code> (unsupported).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mt-2 mb-3">Model Readiness &amp; Training Workflow</h4>
+                {% if model_status.model_ready %}
+                <div class="alert alert-success border-0 rounded-3">
+                    <i class="fa-solid fa-circle-check me-2"></i>
+                    <strong>Trained Model Active:</strong> Loaded from <code>{{ model_status.model_path }}</code>.
+                </div>
+                {% if model_status.metrics %}
+                <div class="row g-3 mb-3">
+                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Accuracy</div><div class="fs-4 fw-bold text-success">{{ (model_status.metrics.accuracy * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Precision</div><div class="fs-4 fw-bold">{{ (model_status.metrics.precision_weighted * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Recall</div><div class="fs-4 fw-bold">{{ (model_status.metrics.recall_weighted * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">F1-Score</div><div class="fs-4 fw-bold">{{ (model_status.metrics.f1_weighted * 100)|round(2) }}%</div></div></div>
+                </div>
+                {% endif %}
+                {% else %}
+                <div class="p-4 rounded-4 bg-light border">
+                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-terminal text-success me-2"></i>Train on PlantVillage Dataset</h6>
+                    <ol class="small text-muted mb-0 d-grid gap-1">
+                        <li>Download the PlantVillage color dataset and place class folders (e.g. <code>Tomato___Early_blight</code>) inside <code>ml/dataset/</code>.</li>
+                        <li>Run <code>.\.venv\Scripts\python.exe ml\train.py --epochs 12 --fine-tune-epochs 5</code> to train and save MobileNetV2 weights.</li>
+                        <li>Run <code>.\.venv\Scripts\python.exe ml\evaluate.py</code> to generate test accuracy, precision, recall, F1-score, and confusion matrix plots.</li>
+                    </ol>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

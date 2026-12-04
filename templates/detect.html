@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Detect Plant Disease — AgroVision AI{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="hero-pill mb-2"><i class="fa-solid fa-camera"></i> AI Leaf Screening</span>
+                <h1 class="fw-bold mb-1">Upload Plant Leaf Image</h1>
+                <p class="text-white-50 mb-0">MobileNetV2 classification with OpenCV leaf checks, confidence thresholds, and PDF export.</p>
+            </div>
+            <div>
+                {% if model_status.model_ready %}
+                <span class="badge bg-light text-success px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-circle-check me-1"></i> MobileNetV2 Ready</span>
+                {% elif model_status.demo_mode %}
+                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-flask me-1"></i> Demo Preview Mode</span>
+                {% else %}
+                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-gear me-1"></i> Setup Required</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container pb-5">
+    <!-- 4-Step Pipeline Stepper -->
+    <div class="row g-2 mb-4">
+        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">1</span> Select Leaf Photo</div></div>
+        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">2</span> Integrity &amp; Blur Check</div></div>
+        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">3</span> MobileNetV2 Inference</div></div>
+        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">4</span> Diagnosis &amp; PDF Report</div></div>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <div class="agro-card p-4 p-lg-5">
+                {% if setup_required %}
+                <div class="alert alert-warning rounded-3 border-0 mb-4">
+                    <h6 class="fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i>Trained Model Required for Real Inference</h6>
+                    <p class="small mb-2">{{ setup_message }}</p>
+                    <p class="small mb-0">
+                        Place PlantVillage class folders in <code>ml/dataset/</code> and run <code>python ml/train.py</code>,
+                        or set <code>DEMO_MODE=true</code> in <code>.env</code> solely to preview the end-to-end UI flow.
+                    </p>
+                </div>
+                {% endif %}
+
+                <form id="detectForm" method="post" action="{{ url_for('detection.detect') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div id="leafDropZone" class="drop-zone mb-3" data-max-mb="{{ max_upload_mb }}">
+                        <input type="file" id="leafFileInput" name="leaf_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="d-none" required>
+                        <div class="mb-3">
+                            <span class="kpi-icon bg-success bg-opacity-10 text-success" style="width:60px;height:60px;font-size:1.5rem;">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                            </span>
+                        </div>
+                        <h4 class="fw-bold mb-1">Drag &amp; drop your leaf photo here</h4>
+                        <p class="text-muted small mb-3">
+                            or click anywhere inside this drop zone to browse from your device
+                        </p>
+                        <span class="btn btn-agro-outline btn-sm px-4 py-2">
+                            <i class="fa-solid fa-folder-open me-1"></i> Browse Image
+                        </span>
+                        <div class="small text-muted mt-3">
+                            Accepted: JPG, JPEG, PNG &bull; Maximum Size: {{ max_upload_mb }} MB &bull; Min 64&times;64 px
+                        </div>
+                    </div>
+
+                    <div id="clientUploadError" class="alert alert-danger d-none rounded-3 small"></div>
+
+                    <div id="previewContainer" class="d-none mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-semibold text-dark">
+                                <i class="fa-solid fa-image text-success me-1"></i>
+                                <span id="fileMetaInfo">Selected leaf</span>
+                            </span>
+                            <button type="button" id="clearSelectedImage" class="btn btn-sm btn-outline-danger">
+                                <i class="fa-solid fa-xmark me-1"></i> Remove
+                            </button>
+                        </div>
+                        <div class="preview-frame p-2">
+                            <img id="previewImage" src="" alt="Leaf upload preview">
+                        </div>
+                    </div>
+
+                    <button type="submit" id="analyzeSubmitBtn" class="btn btn-agro btn-lg w-100 py-3" disabled>
+                        <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Analyze Leaf Disease
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-camera-retro text-success me-2"></i>Capture Best-Practice Guide</h5>
+                <div class="row g-2 mb-3 text-center small">
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 bg-light border border-success border-opacity-25">
+                            <i class="fa-solid fa-circle-check text-success fa-lg mb-2"></i>
+                            <div class="fw-bold">Single Focused Leaf</div>
+                            <div class="text-muted" style="font-size:0.78rem;">Centered, well-lit, crisp lesions</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 bg-light border border-danger border-opacity-25">
+                            <i class="fa-solid fa-circle-xmark text-danger fa-lg mb-2"></i>
+                            <div class="fw-bold">Avoid Blurry Clusters</div>
+                            <div class="text-muted" style="font-size:0.78rem;">Shadows, glare, or distant shots</div>
+                        </div>
+                    </div>
+                </div>
+                <ul class="list-unstyled d-grid gap-2 small text-muted mb-0">
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Supported crops: Tomato, Potato, Bell Pepper, Apple, Grape, Corn, Strawberry.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Images below 60% confidence trigger an automatic review warning.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>EXIF metadata is stripped and images are securely re-encoded.</li>
+                </ul>
+            </div>
+
+            <div class="agro-card p-4" style="background: #fffbeb; border-color: #fde68a;">
+                <h6 class="fw-bold text-warning-emphasis mb-2"><i class="fa-solid fa-circle-exclamation me-2"></i>Agronomic Disclaimer</h6>
+                <p class="small text-muted mb-0">
+                    AI screening predictions are decision-support aids—not guaranteed laboratory diagnoses.
+                    Always verify severe or low-confidence cases with a qualified agricultural expert.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="analysisLoadingOverlay" class="loading-overlay">
+    <div class="text-center p-4">
+        <div class="spinner-border text-light mb-3" style="width: 3.5rem; height: 3.5rem;" role="status"></div>
+        <h4 class="fw-bold mb-1">Analyzing Leaf Sample...</h4>
+        <p class="small text-white-50 mb-0">Validating payload, resizing to 224&times;224 RGB &amp; running MobileNetV2 inference</p>
+    </div>
+</div>
+{% endblock %}

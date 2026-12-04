@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — AgroVision AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="small fw-semibold text-muted">REGISTERED USERS</span>
+                    <span class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fa-solid fa-users"></i></span>
+                </div>
+                <div class="fs-2 fw-bold">{{ total_users }}</div>
+                <div class="small text-muted">{{ active_users }} active accounts</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="small fw-semibold text-muted">TOTAL SCANS</span>
+                    <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-microscope"></i></span>
+                </div>
+                <div class="fs-2 fw-bold">{{ total_scans }}</div>
+                <div class="small text-muted">{{ healthy_scans }} healthy / {{ diseased_scans }} diseased</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="small fw-semibold text-muted">KNOWLEDGE BASE</span>
+                    <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-book-medical"></i></span>
+                </div>
+                <div class="fs-2 fw-bold">{{ total_diseases }}</div>
+                <div class="small text-muted">Across {{ total_plants }} plant species</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="small fw-semibold text-muted">AVG USER RATING</span>
+                    <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fa-solid fa-star"></i></span>
+                </div>
+                <div class="fs-2 fw-bold">{{ avg_rating if avg_rating else "—" }}</div>
+                <div class="small text-muted">{% if model_status.model_ready %}MobileNetV2 Active{% else %}Setup / Demo{% endif %}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Charts -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="agro-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-bar text-success me-2"></i>Disease Distribution (Detected Cases)</h5>
+                {% if disease_labels %}
+                <canvas id="adminDiseaseChart" height="150"></canvas>
+                {% else %}
+                <p class="text-muted small py-4 text-center mb-0">No scan detections recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="agro-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-success me-2"></i>Scans by Crop</h5>
+                {% if crop_labels %}
+                <canvas id="adminCropChart" height="180"></canvas>
+                {% else %}
+                <p class="text-muted small py-4 text-center mb-0">No crop scan data available yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Detections & Audit Logs -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="agro-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">Recent Platform Scans</h6>
+                    <a href="{{ url_for('admin.view_detections') }}" class="small text-success text-decoration-none fw-semibold">View All</a>
+                </div>
+                {% if recent_detections %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Code</th><th>User</th><th>Prediction</th><th>Conf.</th></tr></thead>
+                        <tbody>
+                            {% for d in recent_detections %}
+                            <tr>
+                                <td class="small fw-semibold"><a href="{{ url_for('detection.view_result', detection_code=d.detection_code) }}">{{ d.detection_code }}</a></td>
+                                <td class="small">{{ d.user.full_name.split(' ')[0] }}</td>
+                                <td class="small">{{ d.predicted_disease_name }}</td>
+                                <td class="small">{{ "%.1f"|format(d.confidence_percent) }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No detections recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="agro-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">Recent System Activity</h6>
+                    <a href="{{ url_for('admin.view_logs') }}" class="small text-success text-decoration-none fw-semibold">Full Logs</a>
+                </div>
+                <div class="d-grid gap-2">
+                    {% for log in recent_logs %}
+                    <div class="p-2 rounded bg-light small d-flex justify-content-between gap-2">
+                        <div>
+                            <span class="badge {% if log.status == 'WARNING' %}bg-warning text-dark{% elif log.status == 'ERROR' %}bg-danger{% else %}bg-success{% endif %} me-1">{{ log.action }}</span>
+                            <span class="text-muted">{{ log.details or '' }}</span>
+                        </div>
+                        <span class="text-muted text-nowrap">{{ log.created_at.strftime('%m-%d %H:%M') }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const dLabels = {{ disease_labels|tojson }};
+    const dCounts = {{ disease_counts|tojson }};
+    const dEl = document.getElementById("adminDiseaseChart");
+    if (dEl && dLabels.length) {
+        new Chart(dEl, {
+            type: "bar",
+            data: {
+                labels: dLabels,
+                datasets: [{ label: "Detections", data: dCounts, backgroundColor: "#15803d", borderRadius: 6 }]
+            },
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+
+    const cLabels = {{ crop_labels|tojson }};
+    const cCounts = {{ crop_counts|tojson }};
+    const cEl = document.getElementById("adminCropChart");
+    if (cEl && cLabels.length) {
+        new Chart(cEl, {
+            type: "doughnut",
+            data: {
+                labels: cLabels,
+                datasets: [{
+                    data: cCounts,
+                    backgroundColor: ["#16a34a", "#14532d", "#22c55e", "#eab308", "#0284c7", "#ef4444", "#8b5cf6"]
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        });
+    }
+});
+</script>
+{% endblock %}

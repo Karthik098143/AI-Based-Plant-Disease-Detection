@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}All Detections — Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <div class="agro-card p-4">
+        <h5 class="fw-bold mb-3">Platform Detection Records</h5>
+        {% if detections %}
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr><th>Code</th><th>User</th><th>Plant</th><th>Disease</th><th>Confidence</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for d in detections %}
+                    <tr>
+                        <td class="fw-semibold small">{{ d.detection_code }}</td>
+                        <td class="small">{{ d.user.email }}</td>
+                        <td>{{ d.predicted_plant_name }}</td>
+                        <td>{{ d.predicted_disease_name }}</td>
+                        <td>{{ "%.2f"|format(d.confidence_percent) }}%</td>
+                        <td><span class="badge {% if d.health_status == 'Healthy' %}badge-healthy{% elif d.health_status == 'Diseased' %}badge-diseased{% else %}badge-warning-soft{% endif %}">{{ d.health_status }}</span></td>
+                        <td class="small text-muted">{{ d.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="text-end">
+                            <a href="{{ url_for('detection.view_result', detection_code=d.detection_code) }}" class="btn btn-sm btn-outline-success">View</a>
+                            <a href="{{ url_for('history.download_report', detection_code=d.detection_code) }}" class="btn btn-sm btn-outline-dark">PDF</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No platform detections recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

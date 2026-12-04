@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Manage Users — Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <div class="agro-card p-4">
+        <h5 class="fw-bold mb-3">Registered Accounts ({{ users|length }})</h5>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Full Name</th>
+                        <th>Email</th>
+                        <th>Location</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Scans</th>
+                        <th>Last Login</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>#{{ u.id }}</td>
+                        <td class="fw-semibold">{{ u.full_name }}</td>
+                        <td>{{ u.email }}</td>
+                        <td class="small text-muted">{{ u.location or "—" }}</td>
+                        <td>
+                            <span class="badge {% if u.is_admin %}bg-dark{% else %}bg-success bg-opacity-75{% endif %}">
+                                {{ u.role_name|upper }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if u.is_active %}badge-healthy{% else %}badge-diseased{% endif %}">
+                                {{ "Active" if u.is_active else "Inactive" }}
+                            </span>
+                        </td>
+                        <td>{{ u.detections.count() }}</td>
+                        <td class="small text-muted">{{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else "Never" }}</td>
+                        <td class="text-end">
+                            {% if u.id != current_user.id %}
+                            <form method="post" action="{{ url_for('admin.toggle_user_role', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                    {{ "Make User" if u.is_admin else "Make Admin" }}
+                                </button>
+                            </form>
+                            <form method="post" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                    {{ "Deactivate" if u.is_active else "Activate" }}
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="small text-muted">Current Session</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

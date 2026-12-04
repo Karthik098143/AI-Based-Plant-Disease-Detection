@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Edit Disease — Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <div class="agro-card p-4 p-lg-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0">Edit Disease: {{ disease.name }}</h4>
+            <a href="{{ url_for('admin.manage_diseases') }}" class="btn btn-sm btn-outline-secondary">Back</a>
+        </div>
+
+        <form method="post" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Plant</label>
+                <select name="plant_id" class="form-select">
+                    {% for p in plants %}
+                    <option value="{{ p.id }}" {% if p.id == disease.plant_id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Disease Name</label>
+                <input type="text" name="name" class="form-control" value="{{ disease.name }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Scientific Name</label>
+                <input type="text" name="scientific_name" class="form-control" value="{{ disease.scientific_name or '' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Category</label>
+                <input type="text" name="disease_category" class="form-control" value="{{ disease.disease_category }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Severity Level</label>
+                <input type="text" name="severity_level" class="form-control" value="{{ disease.severity_level }}">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="is_healthy" id="editHealthy" {% if disease.is_healthy %}checked{% endif %}>
+                    <label class="form-check-label small" for="editHealthy">Healthy Class</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Description</label>
+                <textarea name="description" class="form-control" rows="2" required>{{ disease.description }}</textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Causes</label>
+                <textarea name="causes" class="form-control" rows="2" required>{{ disease.causes }}</textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Prevention</label>
+                <textarea name="prevention" class="form-control" rows="2" required>{{ disease.prevention }}</textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Agricultural Practices</label>
+                <textarea name="agricultural_practices" class="form-control" rows="2" required>{{ disease.agricultural_practices }}</textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Expert Consultation Advice</label>
+                <textarea name="expert_consultation_advice" class="form-control" rows="2" required>{{ disease.expert_consultation_advice }}</textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-agro">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

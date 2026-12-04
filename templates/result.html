@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% from "_crop_icon.html" import crop_svg %}
+{% block title %}Result {{ detection.detection_code }} — AgroVision AI{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="font-mono small text-white-50 mb-1">
+                    ID: {{ detection.detection_code }} &bull; {{ detection.detected_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    {% if detection.inference_time_ms %} &bull; {{ detection.inference_time_ms }} ms{% endif %}
+                </div>
+                <h1 class="fw-bold mb-0">{{ detection.predicted_disease_name }}</h1>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('history.download_report', detection_code=detection.detection_code) }}" class="btn btn-agro btn-lg">
+                    <i class="fa-solid fa-file-pdf me-2"></i> Download PDF Report
+                </a>
+                <a href="{{ url_for('detection.detect') }}" class="btn btn-outline-light btn-lg rounded-3">
+                    <i class="fa-solid fa-plus me-1"></i> Scan Another
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container pb-5">
+    {% if detection.is_demo_prediction %}
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
+        <i class="fa-solid fa-flask me-2"></i>
+        <strong>DEMO MODE OUTPUT:</strong> This result is a simulated preview because trained MobileNetV2 weights were not present. Do not treat this as a real model classification.
+    </div>
+    {% endif %}
+
+    {% if detection.is_unsupported %}
+    <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4">
+        <h6 class="fw-bold mb-1"><i class="fa-solid fa-circle-exclamation me-2"></i>Unsupported or Non-Foliage Image Warning</h6>
+        <p class="small mb-0">
+            The classifier flagged this image as low-foliage or outside supported crop classes (Confidence: {{ "%.2f"|format(detection.confidence_percent) }}%).
+            Please upload a clear photo of a supported crop leaf or consult an agricultural expert.
+        </p>
+    </div>
+    {% elif detection.is_low_confidence %}
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
+        <h6 class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>Low-Confidence Prediction Advisory</h6>
+        <p class="small mb-0">
+            Confidence ({{ "%.2f"|format(detection.confidence_percent) }}%) is below the 60% reliability threshold. Lighting, blur, or early-stage symptoms may reduce certainty. Consult an agricultural expert for confirmation.
+        </p>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- Left Column -->
+        <div class="col-lg-5">
+            <div class="agro-card p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold text-muted text-uppercase small mb-0">Uploaded Leaf Sample</h6>
+                    <span class="badge bg-light text-dark border">{{ detection.uploaded_image.width }}&times;{{ detection.uploaded_image.height }}px</span>
+                </div>
+                <div class="preview-frame mb-3 p-2">
+                    <img src="{{ url_for('detection.serve_uploaded_image', filename=detection.uploaded_image.stored_filename) }}" alt="Uploaded plant leaf">
+                </div>
+                <div class="small text-muted text-truncate">
+                    <i class="fa-solid fa-file-image me-1"></i>{{ detection.uploaded_image.original_filename }}
+                </div>
+            </div>
+
+            <div class="agro-card p-4 mb-4">
+                <h6 class="fw-bold text-muted text-uppercase small mb-3">Prediction Confidence</h6>
+                <div class="d-flex justify-content-between align-items-end mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        {{ crop_svg(detection.predicted_plant_name, 30) }}
+                        <div>
+                            <div class="small text-muted">Detected Plant</div>
+                            <div class="fw-bold">{{ detection.predicted_plant_name }}</div>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fs-3 fw-bold {% if detection.health_status == 'Healthy' %}text-success{% elif detection.is_low_confidence %}text-warning-emphasis{% else %}text-danger{% endif %}">
+                            {{ "%.2f"|format(detection.confidence_percent) }}%
+                        </div>
+                    </div>
+                </div>
+                <div class="confidence-track mb-3">
+                    <div class="confidence-fill {% if detection.health_status == 'Healthy' %}bg-success{% elif detection.is_low_confidence %}bg-warning{% else %}bg-danger{% endif %}"
+                         style="width: {{ [detection.confidence_percent, 100]|min }}%;"></div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 bg-light mb-3">
+                    <span class="small text-muted">Health Status</span>
+                    {% if detection.health_status == 'Healthy' %}
+                    <span class="badge badge-healthy px-3 py-1">Healthy</span>
+                    {% elif detection.health_status == 'Diseased' %}
+                    <span class="badge badge-diseased px-3 py-1">Diseased</span>
+                    {% else %}
+                    <span class="badge badge-warning-soft px-3 py-1">{{ detection.health_status }}</span>
+                    {% endif %}
+                </div>
+
+                {% if detection.top_predictions %}
+                <h6 class="fw-bold small text-muted mt-3 mb-2">Top Candidate Probabilities</h6>
+                <div class="d-grid gap-2">
+                    {% for item in detection.top_predictions %}
+                    <div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>{{ item.plant_name }} — {{ item.disease_name }}</span>
+                            <span class="fw-semibold">{{ "%.1f"|format(item.confidence * 100) }}%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: {{ (item.confidence * 100)|round(1) }}%;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Feedback Form -->
+            <div class="agro-card p-4">
+                <h6 class="fw-bold mb-2"><i class="fa-solid fa-star text-warning me-1"></i> Diagnostic Feedback</h6>
+                <form method="post" action="{{ url_for('detection.submit_feedback', detection_code=detection.detection_code) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small">Rating (1-5)</label>
+                            <select name="rating" class="form-select form-select-sm">
+                                {% for r in [5,4,3,2,1] %}
+                                <option value="{{ r }}" {% if existing_feedback and existing_feedback.rating == r %}selected{% endif %}>{{ r }} / 5</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Matched Observation?</label>
+                            <select name="is_accurate" class="form-select form-select-sm">
+                                <option value="">Unsure</option>
+                                <option value="yes" {% if existing_feedback and existing_feedback.is_accurate == True %}selected{% endif %}>Yes</option>
+                                <option value="no" {% if existing_feedback and existing_feedback.is_accurate == False %}selected{% endif %}>No</option>
+                            </select>
+                        </div>
+                    </div>
+                    <textarea name="comments" class="form-control form-control-sm mb-2" rows="2" placeholder="Optional field notes...">{{ existing_feedback.comments if existing_feedback else '' }}</textarea>
+                    <button type="submit" class="btn btn-sm btn-agro-outline w-100">Submit Feedback</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-lg-7">
+            {% if disease %}
+            <div class="agro-card p-4 mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <span class="badge bg-success bg-opacity-10 text-success px-2 py-1 mb-1">{{ disease.disease_category }}</span>
+                        <h3 class="fw-bold mb-0">{{ disease.name }}</h3>
+                        {% if disease.scientific_name %}
+                        <div class="small text-muted fst-italic">Scientific / Causal Agent: {{ disease.scientific_name }}</div>
+                        {% endif %}
+                    </div>
+                    <span class="badge {% if disease.is_healthy %}badge-healthy{% else %}badge-diseased{% endif %} px-3 py-2">
+                        Severity: {{ disease.severity_level }}
+                    </span>
+                </div>
+
+                <h6 class="fw-bold text-success mt-3">Disease Description</h6>
+                <p class="small text-muted">{{ disease.description }}</p>
+
+                <h6 class="fw-bold text-success mt-3">Possible Causes &amp; Spread</h6>
+                <p class="small text-muted mb-0">{{ disease.causes }}</p>
+            </div>
+
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-magnifying-glass text-success me-2"></i>Visible Symptoms</h5>
+                <div class="d-grid gap-2">
+                    {% for sym in disease.symptoms %}
+                    <div class="p-3 rounded-3 bg-light border-start border-4 border-success">
+                        <div class="d-flex justify-content-between">
+                            <strong class="small">{{ sym.symptom_title }}</strong>
+                            <span class="badge bg-white text-dark border">{{ sym.affected_part }}</span>
+                        </div>
+                        <p class="small text-muted mb-0 mt-1">{{ sym.symptom_detail }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-shield-heart text-success me-2"></i>Prevention &amp; Recommended Treatment</h5>
+                <p class="small"><strong>Prevention Methods:</strong> {{ disease.prevention }}</p>
+                <p class="small"><strong>Recommended Agricultural Practices:</strong> {{ disease.agricultural_practices }}</p>
+
+                <div class="d-grid gap-2 mt-3">
+                    {% for trt in disease.treatments %}
+                    <div class="p-3 rounded-3 border">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small">{{ trt.title }}</strong>
+                            <span class="badge badge-healthy">{{ trt.treatment_type }}</span>
+                        </div>
+                        <p class="small text-muted mb-1">{{ trt.description }}</p>
+                        {% if trt.precaution_note %}
+                        <div class="small text-warning-emphasis">
+                            <i class="fa-solid fa-circle-info me-1"></i>{{ trt.precaution_note }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="agro-card p-4" style="background: #fffbeb; border-color: #fde68a;">
+                <h6 class="fw-bold text-warning-emphasis mb-2">
+                    <i class="fa-solid fa-user-doctor me-2"></i>When to Consult an Agricultural Expert
+                </h6>
+                <p class="small mb-2">{{ disease.expert_consultation_advice }}</p>
+                <p class="small text-muted mb-0">
+                    <strong>Note:</strong> Automated AI screening is not a guaranteed diagnosis. Always confirm before applying regulated crop protection chemicals and follow local agricultural label instructions.
+                </p>
+            </div>
+            {% else %}
+            <div class="agro-card p-4">
+                <h5 class="fw-bold">No Matching Knowledge Profile</h5>
+                <p class="small text-muted mb-0">
+                    This detection did not map to a supported plant disease class in the knowledge base. Please capture a clearer leaf photograph or consult your local agricultural extension office.
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

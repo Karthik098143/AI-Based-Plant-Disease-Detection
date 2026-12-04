@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Manage Diseases — Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    {% include "admin/_nav.html" %}
+
+    <div class="agro-card p-4 mb-4">
+        <h5 class="fw-bold mb-3">Add Disease Knowledge Entry</h5>
+        <form method="post" action="{{ url_for('admin.manage_diseases') }}" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Plant</label>
+                <select name="plant_id" class="form-select" required>
+                    {% for p in plants %}
+                    <option value="{{ p.id }}">{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">ML Class Label</label>
+                <input type="text" name="class_label" class="form-control" placeholder="Tomato___New_disease" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Disease Name</label>
+                <input type="text" name="name" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Scientific Name</label>
+                <input type="text" name="scientific_name" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Category</label>
+                <select name="disease_category" class="form-select">
+                    <option value="Fungal">Fungal</option>
+                    <option value="Bacterial">Bacterial</option>
+                    <option value="Viral">Viral</option>
+                    <option value="Oomycete">Oomycete</option>
+                    <option value="Pest / Mite">Pest / Mite</option>
+                    <option value="Healthy">Healthy</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Severity</label>
+                <select name="severity_level" class="form-select">
+                    <option value="None">None</option>
+                    <option value="Low">Low</option>
+                    <option value="Moderate" selected>Moderate</option>
+                    <option value="High">High</option>
+                    <option value="Critical">Critical</option>
+                </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="is_healthy" id="isHealthyCheck">
+                    <label class="form-check-label small" for="isHealthyCheck">Mark as Healthy Class</label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Description</label>
+                <textarea name="description" class="form-control" rows="2" required></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Causes</label>
+                <textarea name="causes" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Prevention</label>
+                <textarea name="prevention" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Primary Symptom</label>
+                <textarea name="symptom_text" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Recommended Treatment</label>
+                <textarea name="treatment_text" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Expert Consultation Advice</label>
+                <textarea name="expert_consultation_advice" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-agro">Add Disease Profile</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="agro-card p-4">
+        <h5 class="fw-bold mb-3">Disease Knowledge Base ({{ diseases|length }})</h5>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr><th>Plant</th><th>Disease</th><th>Class Label</th><th>Category</th><th>Severity</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for d in diseases %}
+                    <tr>
+                        <td class="fw-semibold">{{ d.plant.name }}</td>
+                        <td>{{ d.name }}</td>
+                        <td><code class="small">{{ d.class_label }}</code></td>
+                        <td>{{ d.disease_category }}</td>
+                        <td>{{ d.severity_level }}</td>
+                        <td class="text-end">
+                            <a href="{{ url_for('admin.edit_disease', disease_id=d.id) }}" class="btn btn-sm btn-outline-success">Edit</a>
+                            <form method="post" action="{{ url_for('admin.delete_disease', disease_id=d.id) }}" class="d-inline" onsubmit="return confirm('Delete {{ d.name }}?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

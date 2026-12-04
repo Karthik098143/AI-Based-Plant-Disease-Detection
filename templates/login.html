@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Sign In — AgroVision AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-xl-9">
+            <div class="agro-card overflow-hidden">
+                <div class="row g-0">
+                    <div class="col-lg-5 auth-brand-panel p-4 p-lg-5 d-flex flex-column justify-content-between">
+                        <div>
+                            <span class="hero-pill mb-3"><i class="fa-solid fa-seedling"></i> AgroVision AI</span>
+                            <h3 class="fw-bold mb-3">Intelligent Plant Health Screening</h3>
+                            <p class="small text-white-50 mb-4">
+                                Sign in to upload crop leaves, inspect MobileNetV2 confidence diagnostics,
+                                manage scan history, and export ReportLab PDF reports.
+                            </p>
+                            <ul class="list-unstyled small d-grid gap-2 text-white-50">
+                                <li><i class="fa-solid fa-circle-check text-success me-2"></i> 7 Crops &amp; 29 Disease Profiles</li>
+                                <li><i class="fa-solid fa-circle-check text-success me-2"></i> Instant Symptoms &amp; Care Guides</li>
+                                <li><i class="fa-solid fa-circle-check text-success me-2"></i> Downloadable PDF Reports</li>
+                            </ul>
+                        </div>
+                        <div class="p-3 rounded-3 bg-white bg-opacity-10 small mt-4">
+                            <div class="fw-bold text-white mb-1"><i class="fa-solid fa-key me-1 text-warning"></i> Seeded Demo Accounts</div>
+                            <div class="text-white-50">User: <code class="text-white">user@agrovision.local</code> / <code class="text-white">Farmer@123</code></div>
+                            <div class="text-white-50">Admin: <code class="text-white">admin@agrovision.local</code> / <code class="text-white">Admin@123</code></div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7 p-4 p-lg-5">
+                        <h2 class="fw-bold mb-1">Welcome Back</h2>
+                        <p class="text-muted small mb-4">Enter your credentials to access your dashboard.</p>
+
+                        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label fw-semibold small">Email Address</label>
+                                <input type="email" class="form-control form-control-lg rounded-3" id="email" name="email" value="{{ email }}" placeholder="you@example.com" required autofocus>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="loginPassword" class="form-label fw-semibold small">Password</label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control form-control-lg rounded-start-3" id="loginPassword" name="password" placeholder="Enter your password" required>
+                                    <button class="btn btn-outline-secondary rounded-end-3" type="button" data-toggle-password="loginPassword" aria-label="Toggle password">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center mb-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="remember" name="remember">
+                                    <label class="form-check-label small text-muted" for="remember">Keep me signed in</label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-agro btn-lg w-100 mb-3">
+                                Sign In <i class="fa-solid fa-arrow-right ms-1"></i>
+                            </button>
+                        </form>
+
+                        <div class="text-center small text-muted">
+                            Don't have an account? <a href="{{ url_for('auth.register') }}" class="text-success fw-semibold text-decoration-none">Create one here</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

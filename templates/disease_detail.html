@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_crop_icon.html" import crop_svg %}
+{% block title %}{{ disease.name }} — Disease Guide{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4">
+    <div class="container">
+        <a href="{{ url_for('diseases.library') }}" class="text-white-50 text-decoration-none small fw-semibold d-inline-block mb-3">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back to Disease Knowledge Library
+        </a>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="p-2 rounded-4 bg-white">{{ crop_svg(disease.plant.name, 48) }}</div>
+                <div>
+                    <div class="d-flex flex-wrap gap-2 mb-1">
+                        <span class="badge bg-white bg-opacity-20">{{ disease.plant.name }}</span>
+                        <span class="badge {% if disease.is_healthy %}bg-success{% else %}bg-danger{% endif %}">{{ disease.disease_category }}</span>
+                        <span class="badge bg-light text-dark">Severity: {{ disease.severity_level }}</span>
+                    </div>
+                    <h1 class="fw-bold mb-0">{{ disease.name }}</h1>
+                    {% if disease.scientific_name %}
+                    <p class="text-white-50 fst-italic mb-0 mt-1">Causal Agent: {{ disease.scientific_name }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% if current_user.is_authenticated %}
+            <a href="{{ url_for('detection.detect') }}" class="btn btn-agro btn-lg">
+                <i class="fa-solid fa-camera me-2"></i> Scan {{ disease.plant.name }} Leaf
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="agro-card p-4 p-lg-5 mb-4">
+                <h5 class="fw-bold text-success mb-2"><i class="fa-solid fa-file-lines me-2"></i>Overview &amp; Pathology</h5>
+                <p class="text-dark">{{ disease.description }}</p>
+
+                <h5 class="fw-bold text-success mt-4 mb-2"><i class="fa-solid fa-dna me-2"></i>Causes &amp; Disease Cycle</h5>
+                <p class="text-muted mb-0">{{ disease.causes }}</p>
+            </div>
+
+            <div class="agro-card p-4 p-lg-5 mb-4">
+                <h5 class="fw-bold text-success mb-3"><i class="fa-solid fa-magnifying-glass me-2"></i>Diagnostic Symptoms</h5>
+                <div class="d-grid gap-3">
+                    {% for sym in disease.symptoms %}
+                    <div class="p-3 bg-light rounded-3 border-start border-4 border-success">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong>{{ sym.symptom_title }}</strong>
+                            <span class="badge bg-white text-dark border">{{ sym.affected_part }}</span>
+                        </div>
+                        <p class="small text-muted mb-0 mt-1">{{ sym.symptom_detail }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="agro-card p-4 p-lg-5">
+                <h5 class="fw-bold text-success mb-3"><i class="fa-solid fa-shield-heart me-2"></i>Prevention &amp; Management Plan</h5>
+                <div class="p-3 rounded-3 bg-light mb-3">
+                    <div class="fw-bold small text-dark mb-1">Preventive Measures</div>
+                    <p class="small text-muted mb-0">{{ disease.prevention }}</p>
+                </div>
+                <div class="p-3 rounded-3 bg-light mb-4">
+                    <div class="fw-bold small text-dark mb-1">Recommended Agricultural Practices</div>
+                    <p class="small text-muted mb-0">{{ disease.agricultural_practices }}</p>
+                </div>
+
+                <h6 class="fw-bold mb-3">Treatment Options</h6>
+                <div class="d-grid gap-2">
+                    {% for trt in disease.treatments %}
+                    <div class="p-3 border rounded-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong>{{ trt.title }}</strong>
+                            <span class="badge badge-healthy">{{ trt.treatment_type }}</span>
+                        </div>
+                        <p class="small text-muted mb-1 mt-1">{{ trt.description }}</p>
+                        {% if trt.precaution_note %}
+                        <div class="small text-warning-emphasis"><i class="fa-solid fa-circle-info me-1"></i>{{ trt.precaution_note }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="agro-card p-4 mb-4" style="background: #fffbeb; border-color: #fde68a;">
+                <h6 class="fw-bold text-warning-emphasis mb-2"><i class="fa-solid fa-user-doctor me-2"></i>When to Consult an Expert</h6>
+                <p class="small mb-2">{{ disease.expert_consultation_advice }}</p>
+                <p class="small text-muted mb-0">
+                    Always verify chemical interventions against registered local agricultural labels.
+                </p>
+            </div>
+
+            <div class="agro-card p-4 mb-4">
+                <h6 class="fw-bold mb-2">ML Classification Label</h6>
+                <code class="d-block p-2 rounded bg-light small text-break">{{ disease.class_label }}</code>
+            </div>
+
+            {% if related %}
+            <div class="agro-card p-4">
+                <h6 class="fw-bold mb-3">Other {{ disease.plant.name }} Conditions</h6>
+                <div class="d-grid gap-2">
+                    {% for item in related %}
+                    <a href="{{ url_for('diseases.disease_detail', disease_id=item.id) }}" class="p-2 px-3 rounded-3 border text-decoration-none text-dark small d-flex justify-content-between align-items-center bg-light">
+                        <span class="fw-medium">{{ item.name }}</span>
+                        <i class="fa-solid fa-chevron-right text-success"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
