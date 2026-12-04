@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # AgroVision AI — AI-Based Plant Disease Detection System
 
 A full-stack, production-style academic mini-project that identifies plant diseases from uploaded leaf photographs using **MobileNetV2 Transfer Learning (TensorFlow/Keras)**, **Flask**, **MySQL (SQLAlchemy)**, **Bootstrap 5**, **Chart.js**, and **ReportLab PDF generation**.
@@ -10,12 +9,19 @@ A full-stack, production-style academic mini-project that identifies plant disea
 ## Key Features
 
 - **Real Deep Learning Pipeline**: MobileNetV2 (`224 × 224` RGB) transfer learning with data augmentation (`RandomFlip`, `RandomRotation`, `RandomZoom`, `RandomContrast`), stratified Train/Validation/Test splitting, two-phase fine-tuning, and Scikit-learn evaluation (`Accuracy`, `Precision`, `Recall`, `F1-Score`, `Confusion Matrix`, `Classification Report`).
-- **7 Supported Crops (29 Classes)**: Tomato, Potato, Bell Pepper, Apple, Grape, Corn (Maize), and Strawberry (healthy + diseased profiles aligned 1-to-1 with PlantVillage).
+- **20 Supported Crops (65 Classes)** across 6 categories:
+  - **Vegetables**: Tomato, Potato, Bell Pepper, Squash
+  - **Fruits**: Apple, Grape, Strawberry, Peach, Cherry, Orange (Citrus), Banana, Mango
+  - **Cereals**: Corn (Maize), Rice, Wheat
+  - **Pulses & Oilseeds**: Soybean, Groundnut (Peanut)
+  - **Cash Crops**: Cotton, Sugarcane
+  - **Plantation**: Coffee
 - **Secure Leaf Upload & Validation**: Drag-and-drop interface, live image preview, JPG/JPEG/PNG verification via Pillow, 5 MB limit, image re-encoding, and OpenCV blur/foliage heuristics.
 - **Role-Based Access Control (RBAC)**:
   - **Guest**: Public homepage, supported crops, AI architecture overview, searchable Disease Knowledge Library.
   - **User**: Dashboard with Chart.js analytics, Leaf Detection, Prediction Results with confidence warnings, Detection History, PDF Report export, Feedback, Profile management.
   - **Admin**: System KPIs, disease/crop charts, User management (activate/deactivate, role toggle), Plant & Disease CRUD, Platform detections, System audit logs.
+- **Multi-Theme UI**: Switchable between **Emerald Mist**, **Midnight Forest (Dark)**, and **Golden Harvest**.
 - **Normalized MySQL Schema (`plant_disease_detection`)**: 10 relational tables (`roles`, `users`, `plants`, `diseases`, `disease_symptoms`, `disease_treatments`, `uploaded_images`, `detection_history`, `feedback`, `system_logs`).
 - **Setup & Optional Demo Mode**: Never fakes model accuracy or random predictions. If trained weights are absent, prompts for PlantVillage training—or supports an explicit, prominently badged `DEMO_MODE=true` for UI demonstration only.
 
@@ -24,10 +30,10 @@ A full-stack, production-style academic mini-project that identifies plant disea
 ## Project Structure
 
 ```text
-plant-disease-detection/
+AI-Based-Plant-Disease-Detection/
 ├── app.py                  # Flask application factory & error handlers
 ├── config.py               # Environment, MySQL, upload, and ML configuration
-├── requirements.txt        # Compatible Python 3.12 dependencies
+├── requirements.txt        # Compatible Python 3.11 / 3.12 dependencies
 ├── .env.example            # Environment variable template
 ├── routes/
 │   ├── auth.py             # Register, login, logout, profile management
@@ -54,8 +60,9 @@ plant-disease-detection/
 ├── static/                 # Custom CSS & drag-and-drop JavaScript
 ├── database/
 │   ├── schema.sql          # MySQL DDL for all 10 tables
-│   ├── seed.sql            # SQL seed for roles & 7 core crops
-│   ├── seed_data.py        # Idempotent Python seeder (29 diseases + accounts)
+│   ├── seed.sql            # SQL seed for roles & initial crops
+│   ├── seed_data.py        # Idempotent Python seeder (20 crops, 65 classes + accounts)
+│   ├── extended_crops.py   # Extended crop & disease profiles
 │   └── init_db.py          # Automated MySQL DB creation & seeding script
 ├── tests/
 │   └── test_app.py         # Pytest functional test suite
@@ -67,67 +74,72 @@ plant-disease-detection/
 
 ---
 
-## Installation & Running on Windows 11
+## How Anyone Can Clone & Run This Project
 
 ### 1. Prerequisites
+- **Git**
 - **Python 3.11 or 3.12** (64-bit) — *TensorFlow 2.18 requires Python 3.9–3.12.*
-- **XAMPP / MySQL** (or standalone MySQL Server / MariaDB) running on `127.0.0.1:3306`.
+- **MySQL Server / MariaDB** (e.g. **XAMPP Control Panel** with MySQL running on `127.0.0.1:3306`)
 
-### 2. Virtual Environment & Dependencies
+### 2. Clone the Repository
+```bash
+git clone https://github.com/Karthik098143/AI-Based-Plant-Disease-Detection.git
+cd AI-Based-Plant-Disease-Detection
+```
+
+### 3. Create Virtual Environment & Install Dependencies
+**Windows (PowerShell):**
 ```powershell
-cd C:\Users\ADMIN\Downloads\plant-disease-detection
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env` (already created if initialized) and adjust if your MySQL credentials differ from XAMPP defaults (`root` with empty password):
-```powershell
-copy .env.example .env
+**macOS / Linux:**
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 4. Initialize & Seed MySQL Database
-Start **MySQL** in the **XAMPP Control Panel**, then run:
+### 4. Configure Environment Variables
+Copy `.env.example` to `.env`:
+```powershell
+copy .env.example .env      # Windows
+# cp .env.example .env      # macOS / Linux
+```
+Edit `.env` if your MySQL host/user/password differs from XAMPP defaults (`DB_HOST=127.0.0.1`, `DB_USER=root`, `DB_PASSWORD=` empty), and set a strong `SECRET_KEY`.
+
+### 5. Start MySQL & Initialize the Database
+Start **MySQL** (in XAMPP Control Panel or your MySQL service), then run:
 ```powershell
 .\.venv\Scripts\python.exe database\init_db.py
 ```
-*(Alternatively, import `database/schema.sql` and `database/seed.sql` via phpMyAdmin, then run `database\init_db.py` to seed hashed accounts and all 29 disease profiles.)*
+This automatically creates the `plant_disease_detection` database, all 10 tables, default Admin/User accounts, and all **20 crops / 65 disease profiles**.
 
-### 5. Prepare Dataset & Train the MobileNetV2 Model
-1. Download the **PlantVillage** dataset (color images) from Kaggle:
+### 6. Prepare Dataset & Train the MobileNetV2 Model (For Real AI Inference)
+1. Download the **PlantVillage** color dataset from Kaggle:
    - `https://www.kaggle.com/datasets/abdallahalidev/plantvillage-dataset`
-2. Place the desired crop class folders (e.g., `Tomato___Early_blight`, `Potato___Late_blight`, `Apple___Apple_scab`, etc.) into:
-   ```text
-   plant-disease-detection\ml\dataset\
-   ```
-3. Train the MobileNetV2 classifier:
+2. Place the class folders (e.g., `Tomato___Early_blight`, `Potato___Late_blight`, `Apple___Apple_scab`, etc.) inside `ml/dataset/`.
+3. Train and evaluate the model:
    ```powershell
    .\.venv\Scripts\python.exe ml\train.py --epochs 12 --fine-tune-epochs 5
-   ```
-4. Evaluate on the held-out 15% test split:
-   ```powershell
    .\.venv\Scripts\python.exe ml\evaluate.py
    ```
-   This saves `ml/model/plant_disease_mobilenetv2.keras`, `class_indices.json`, `evaluation_metrics.json`, `training_curves.png`, and `confusion_matrix.png`.
+   > **Optional Demo Mode (UI Preview Without Dataset):** If you want to test the upload, result, and PDF report flow before downloading the dataset, set `DEMO_MODE=true` in `.env` (demo outputs are clearly tagged `DEMO MODE`).
 
-> **Optional Demo Mode (UI Preview Only):** If you have not yet downloaded PlantVillage and want to preview the upload/result/PDF workflow, set `DEMO_MODE=true` in `.env`. All demo outputs are prominently tagged `DEMO MODE` and never claim real ML inference.
-
-### 6. Run the Web Application
+### 7. Run the Application
 ```powershell
 .\.venv\Scripts\python.exe app.py
 ```
 Open `http://127.0.0.1:5000` in your browser.
 
-### Default Academic Accounts
+### Default Login Accounts
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Admin** | `admin@agrovision.local` | `Admin@123` |
 | **User** | `user@agrovision.local` | `Farmer@123` |
 
-### 7. Run Automated Tests
+### 8. Run Automated Tests
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests\test_app.py -v
 ```
-=======
-# AI-Based-Plant-Disease-Detection
->>>>>>> 328bfeb6944ac47f563eac132fb586725ba52b1b
