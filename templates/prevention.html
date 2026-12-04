@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_crop_icon.html" import crop_svg %}
+{% block title %}Disease Prevention Guide — AgroVision AI{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4 py-4">
+    <div class="container">
+        <span class="hero-pill mb-2"><i class="fa-solid fa-shield-heart"></i> Preventive Agronomy</span>
+        <h1 class="fw-bold mb-1">Crop &amp; Disease Prevention Planner</h1>
+        <p class="text-white-50 mb-0 small">
+            Select a crop or pathogen category to generate a structured 4-pillar prevention and biosecurity action plan.
+        </p>
+    </div>
+</section>
+
+<div class="container pb-5">
+    <div class="agro-card p-4 mb-4">
+        <form method="get" action="{{ url_for('diseases.prevention_hub') }}" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted">Select Crop (Optional)</label>
+                <select name="plant_id" class="form-select">
+                    <option value="">General Crop Guidelines (All {{ plants|length }} Crops)</option>
+                    {% for p in plants %}
+                    <option value="{{ p.id }}" {% if selected_plant and selected_plant.id == p.id %}selected{% endif %}>
+                        {{ p.name }} ({{ p.category }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted">Pathogen / Stress Category</label>
+                <select name="category" class="form-select">
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if selected_cat == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-agro">Load Plan</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="agro-card p-4 p-lg-5 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <span class="badge {{ plan.badge_class }} px-3 py-2 mb-2">{{ plan.category }} Prevention Playbook</span>
+                <h3 class="fw-bold mb-0">
+                    {% if selected_plant %}{{ selected_plant.name }} — {% endif %}{{ plan.category }} Management Strategy
+                </h3>
+            </div>
+            <span class="small fw-semibold text-muted">{{ plan.urgency }}</span>
+        </div>
+
+        <div class="row g-3 mt-2">
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-danger h-100">
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-bolt text-danger me-2"></i>1. Immediate Actions (24–48 Hours)</h6>
+                    <ul class="small text-muted mb-0 d-grid gap-1">
+                        {% for item in plan.immediate %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-success h-100">
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-broom text-success me-2"></i>2. Cultural &amp; Field Hygiene</h6>
+                    <ul class="small text-muted mb-0 d-grid gap-1">
+                        {% for item in plan.cultural %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-primary h-100">
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-droplet text-primary me-2"></i>3. Water &amp; Soil Nutrition</h6>
+                    <ul class="small text-muted mb-0 d-grid gap-1">
+                        {% for item in plan.nutrition_water %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 bg-light border-start border-4 border-warning h-100">
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-calendar-check text-warning me-2"></i>4. Next-Season Prevention</h6>
+                    <ul class="small text-muted mb-0 d-grid gap-1">
+                        {% for item in plan.next_season %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-light border small text-muted mt-4 mb-0">
+            <i class="fa-solid fa-circle-info text-warning me-1"></i> {{ plan.chemical_disclaimer }}
+        </div>
+    </div>
+
+    {% if crop_diseases %}
+    <div class="agro-card p-4">
+        <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+            {{ crop_svg(selected_plant.name, 26) }} Known Conditions for {{ selected_plant.name }}
+        </h5>
+        <div class="row g-2">
+            {% for d in crop_diseases %}
+            <div class="col-md-6 col-lg-4">
+                <a href="{{ url_for('diseases.disease_detail', disease_id=d.id) }}" class="d-block p-3 rounded-3 bg-light border text-decoration-none text-dark h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small">{{ d.name }}</strong>
+                        <span class="badge {% if d.is_healthy %}badge-healthy{% else %}badge-diseased{% endif %}">{{ d.disease_category }}</span>
+                    </div>
+                    <div class="small text-muted">{{ d.prevention[:90] }}...</div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

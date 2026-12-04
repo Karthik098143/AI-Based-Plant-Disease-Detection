@@ -37,6 +37,42 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    // 0b. Interactive Prevention Checklist Persistence
+    document.querySelectorAll("[data-checklist-key]").forEach((box) => {
+        const storageKey = box.getAttribute("data-checklist-key");
+        const checks = box.querySelectorAll(".prevention-check");
+        const progText = box.querySelector(".checklist-progress-text");
+        const progBar = box.querySelector(".checklist-progress-bar");
+        let saved = {};
+        try {
+            saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        } catch (_e) {
+            saved = {};
+        }
+
+        const refreshProgress = () => {
+            let done = 0;
+            checks.forEach((chk) => {
+                if (chk.checked) done += 1;
+            });
+            const total = checks.length || 1;
+            const pct = Math.round((done / total) * 100);
+            if (progText) progText.textContent = `${done} / ${checks.length} Completed`;
+            if (progBar) progBar.style.width = `${pct}%`;
+        };
+
+        checks.forEach((chk) => {
+            const id = chk.getAttribute("data-item-id");
+            if (saved[id]) chk.checked = true;
+            chk.addEventListener("change", () => {
+                saved[id] = chk.checked;
+                localStorage.setItem(storageKey, JSON.stringify(saved));
+                refreshProgress();
+            });
+        });
+        refreshProgress();
+    });
+
     // 1. Password visibility toggles
     document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
         btn.addEventListener("click", () => {

@@ -16,6 +16,7 @@ from reportlab.platypus import (
 )
 from models.detection import DetectionHistory
 from ml.preprocess import analyze_leaf_visual_pathology
+from utils.prevention_engine import build_prevention_plan
 
 
 PRIMARY_GREEN = colors.HexColor("#14532d")
@@ -324,6 +325,23 @@ def generate_detection_pdf(detection: DetectionHistory, output_path: str) -> str
             elements.append(Paragraph("<b>Recommended Care &amp; Next Steps:</b>", body_style))
             for step in visual.get("care_steps", []):
                 elements.append(Paragraph(f"&bull; {escape(step)}", body_style))
+
+    # Tailored 4-Pillar Prevention Plan
+    visual_ctx = None
+    if not disease and detection.uploaded_image and os.path.exists(detection.uploaded_image.file_path):
+        visual_ctx = analyze_leaf_visual_pathology(detection.uploaded_image.file_path)
+    prev_plan = build_prevention_plan(disease=disease, visual_analysis=visual_ctx)
+    elements.append(Paragraph(f"Actionable Disease Prevention Plan ({escape(prev_plan['category'])})", section_style))
+    elements.append(Paragraph(f"<b>Urgency:</b> {escape(prev_plan['urgency'])}", body_style))
+    for heading, key in [
+        ("Immediate Actions (24-48h)", "immediate"),
+        ("Cultural &amp; Field Hygiene", "cultural"),
+        ("Water &amp; Soil Nutrition", "nutrition_water"),
+        ("Next-Season Prevention", "next_season"),
+    ]:
+        elements.append(Paragraph(f"<b>{heading}:</b>", body_style))
+        for item in prev_plan.get(key, [])[:3]:
+            elements.append(Paragraph(f"&bull; {escape(item)}", body_style))
 
     # Mandatory Academic & Agronomic Disclaimer
     elements.append(Spacer(1, 0.4 * cm))

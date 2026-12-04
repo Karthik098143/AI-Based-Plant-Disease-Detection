@@ -3,6 +3,7 @@
 from flask import Blueprint, jsonify, render_template, request
 from models.disease import Disease, Plant
 from utils.live_research import answer_plant_question
+from utils.prevention_engine import CATEGORY_PREVENTION_PLAYBOOKS, build_prevention_plan
 from utils.security import log_event
 
 diseases_bp = Blueprint("diseases", __name__)
@@ -88,7 +89,53 @@ def disease_detail(disease_id: int):
         .limit(4)
         .all()
     )
-    return render_template("disease_detail.html", disease=disease, related=related)
+    prevention_plan = build_prevention_plan(disease=disease)
+    return render_template(
+        "disease_detail.html",
+        disease=disease,
+        related=related,
+        prevention_plan=prevention_plan,
+    )
+
+
+@diseases_bp.route("/prevention")
+def prevention_hub():
+    """Interactive crop & pathogen disease prevention planner."""
+    selected_crop_id = request.args.get("plant_id", type=int)
+    selected_cat = request.args.get("category", "Fungal").strip()
+    if selected_cat not in CATEGORY_PREVENTION_PLAYBOOKS:
+        selected_cat = "Fungal"
+
+    plants = Plant.query.filter_by(is_active=True).order_by(Plant.name.asc()).all()
+    selected_plant = None
+    crop_diseases = []
+    if selected_crop_id:
+        from models import db
+
+        selected_plant = db.session.get(Plant, selected_crop_id)
+        if selected_plant:
+            crop_diseases = (
+                Disease.query.filter_by(plant_id=selected_plant.id)
+                .order_by(Disease.is_healthy.asc(), Disease.name.asc())
+                .all()
+            )
+            if not request.args.get("category") and crop_diseases:
+                first_diseased = next((d for d in crop_diseases if not d.is_healthy), crop_diseases[0])
+                selected_cat = first_diseased.disease_category
+
+    plan = build_prevention_plan(
+        disease=next((d for d in crop_diseases if not d.is_healthy), None) if crop_diseases else None,
+        category_override=selected_cat,
+    )
+    return render_template(
+        "prevention.html",
+        plants=plants,
+        selected_plant=selected_plant,
+        crop_diseases=crop_diseases,
+        categories=list(CATEGORY_PREVENTION_PLAYBOOKS.keys()),
+        selected_cat=selected_cat,
+        plan=plan,
+    )
 
 
 @diseases_bp.route("/ask", methods=["GET", "POST"])

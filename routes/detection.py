@@ -25,6 +25,7 @@ from models.disease import Disease, Plant
 from ml.predict import get_model_status, predictor
 from ml.preprocess import analyze_leaf_visual_pathology
 from utils.image_validator import ImageValidationError, validate_and_save_image
+from utils.prevention_engine import build_prevention_plan
 from utils.security import log_event
 
 detection_bp = Blueprint("detection", __name__)
@@ -232,6 +233,10 @@ def view_result(detection_code: str):
     if detection.uploaded_image and os.path.exists(detection.uploaded_image.file_path):
         visual_analysis = analyze_leaf_visual_pathology(detection.uploaded_image.file_path)
 
+    prevention_plan = build_prevention_plan(
+        disease=detection.disease, visual_analysis=visual_analysis
+    )
+
     return render_template(
         "result.html",
         detection=detection,
@@ -240,6 +245,7 @@ def view_result(detection_code: str):
         plants=plants,
         candidate_diseases=candidate_diseases,
         visual_analysis=visual_analysis,
+        prevention_plan=prevention_plan,
     )
 
 

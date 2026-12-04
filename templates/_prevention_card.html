@@ -1,0 +1,75 @@
+{% macro render_prevention_hub(prevention_plan, checklist_key="general") %}
+{% if prevention_plan %}
+<div class="agro-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <span class="badge {{ prevention_plan.badge_class }} px-2 py-1 mb-1">{{ prevention_plan.category }} Prevention Playbook</span>
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-shield-heart text-success me-2"></i>How to Prevent &amp; Control This Condition</h5>
+        </div>
+        <span class="small fw-semibold text-muted">{{ prevention_plan.urgency }}</span>
+    </div>
+
+    <!-- Interactive Prevention Action Checklist -->
+    <div class="p-3 rounded-3 bg-light border mb-3" data-checklist-key="agro_chk_{{ checklist_key }}">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold text-dark"><i class="fa-solid fa-list-check text-success me-1"></i> Interactive Action Checklist</span>
+            <span class="small fw-semibold text-success checklist-progress-text">0 / {{ prevention_plan.checklist_items|length }} Completed</span>
+        </div>
+        <div class="progress mb-3" style="height: 7px;">
+            <div class="progress-bar bg-success checklist-progress-bar" style="width: 0%;"></div>
+        </div>
+        <div class="d-grid gap-2">
+            {% for item in prevention_plan.checklist_items %}
+            <label class="d-flex align-items-start gap-2 small bg-white p-2 rounded border" style="cursor: pointer;">
+                <input type="checkbox" class="form-check-input mt-1 flex-shrink-0 prevention-check" data-item-id="{{ item.id }}">
+                <span>
+                    <span class="badge bg-success bg-opacity-10 text-success me-1">{{ item.phase }}</span>
+                    {{ item.label }}
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 4-Pillar Prevention Breakdown -->
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 bg-light border-start border-4 border-danger h-100">
+                <div class="small fw-bold text-dark mb-2"><i class="fa-solid fa-bolt text-danger me-1"></i>Immediate Steps (24–48h)</div>
+                <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+                    {% for step in prevention_plan.immediate %}<li>{{ step }}</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 bg-light border-start border-4 border-success h-100">
+                <div class="small fw-bold text-dark mb-2"><i class="fa-solid fa-broom text-success me-1"></i>Cultural &amp; Field Hygiene</div>
+                <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+                    {% for step in prevention_plan.cultural %}<li>{{ step }}</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 bg-light border-start border-4 border-primary h-100">
+                <div class="small fw-bold text-dark mb-2"><i class="fa-solid fa-droplet text-primary me-1"></i>Water &amp; Soil Nutrition</div>
+                <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+                    {% for step in prevention_plan.nutrition_water %}<li>{{ step }}</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 bg-light border-start border-4 border-warning h-100">
+                <div class="small fw-bold text-dark mb-2"><i class="fa-solid fa-calendar-check text-warning me-1"></i>Next-Season Prevention</div>
+                <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+                    {% for step in prevention_plan.next_season %}<li>{{ step }}</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="small text-muted mt-3 pt-2 border-top">
+        <i class="fa-solid fa-circle-info text-warning me-1"></i>{{ prevention_plan.chemical_disclaimer }}
+    </div>
+</div>
+{% endif %}
+{% endmacro %}

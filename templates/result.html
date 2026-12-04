@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_crop_icon.html" import crop_svg %}
+{% from "_prevention_card.html" import render_prevention_hub %}
 {% block title %}Result {{ detection.detection_code }} — AgroVision AI{% endblock %}
 
 {% block content %}
@@ -261,7 +262,7 @@
                 </div>
             </div>
 
-            <div class="agro-card p-4" style="background: #fffbeb; border-color: #fde68a;">
+            <div class="agro-card p-4 mb-4" style="background: #fffbeb; border-color: #fde68a;">
                 <h6 class="fw-bold text-warning-emphasis mb-2">
                     <i class="fa-solid fa-user-doctor me-2"></i>When to Consult an Agricultural Expert
                 </h6>
@@ -342,6 +343,8 @@
                 {% endif %}
             </div>
             {% endif %}
+
+            {{ render_prevention_hub(prevention_plan, detection.detection_code) }}
         </div>
     </div>
 </div>

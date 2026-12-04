@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_crop_icon.html" import crop_svg %}
+{% from "_prevention_card.html" import render_prevention_hub %}
 {% block title %}{{ disease.name }} — Disease Guide{% endblock %}
 
 {% block content %}
@@ -84,6 +85,10 @@
                     </div>
                     {% endfor %}
                 </div>
+            </div>
+
+            <div class="mt-4">
+                {{ render_prevention_hub(prevention_plan, "disease_" ~ disease.id) }}
             </div>
         </div>
 

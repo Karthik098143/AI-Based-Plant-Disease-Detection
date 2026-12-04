@@ -537,3 +537,17 @@ def test_visual_pathology_analyzer_for_chlorosis_and_necrosis(tmp_path):
     assert "chlorosis" in res["possible_identification"].lower()
     assert len(res["symptoms"]) >= 3
     assert len(res["causes"]) >= 2
+
+
+def test_prevention_hub_and_result_playbook(client):
+    """Verify /prevention planner and 4-pillar prevention playbook on disease detail pages."""
+    res_prev = client.get("/prevention?category=Oomycete")
+    assert res_prev.status_code == 200
+    assert b"Oomycete Prevention Playbook" in res_prev.data
+    assert b"Immediate Actions" in res_prev.data
+    assert b"Next-Season Prevention" in res_prev.data
+
+    res_det = client.get("/diseases/1")
+    assert res_det.status_code == 200
+    assert b"How to Prevent &amp; Control This Condition" in res_det.data
+    assert b"Interactive Action Checklist" in res_det.data
