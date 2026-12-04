@@ -55,6 +55,12 @@ class Config:
     MODEL_DIR = os.path.join(ML_DIR, "model")
     MODEL_PATH = os.path.join(MODEL_DIR, "plant_disease_mobilenetv2.keras")
     CLASS_INDEX_PATH = os.path.join(MODEL_DIR, "class_indices.json")
+    ONNX_MODEL_PATH = os.path.join(MODEL_DIR, "plant_disease_mobilenetv2.onnx")
+    ONNX_CONFIG_PATH = os.path.join(MODEL_DIR, "onnx_config.json")
+    CROPGUARD_ONNX_PATH = os.path.join(MODEL_DIR, "cropguard_resnet50.onnx")
+    CROPGUARD_CLASSES_PATH = os.path.join(MODEL_DIR, "cropguard_classes.json")
+    BANANA_ONNX_PATH = os.path.join(MODEL_DIR, "banana_classifier.onnx")
+    BANANA_CLASSES_PATH = os.path.join(MODEL_DIR, "banana_classes.json")
     METRICS_PATH = os.path.join(MODEL_DIR, "evaluation_metrics.json")
 
     IMAGE_SIZE = (224, 224)

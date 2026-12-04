@@ -85,6 +85,35 @@
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="selectedCropSelect" class="form-label small fw-semibold">
+                            <i class="fa-solid fa-seedling text-success me-1"></i> Crop Type (Optional)
+                        </label>
+                        <select name="selected_crop" id="selectedCropSelect" class="form-select">
+                            <option value="">Auto-Detect (14 PlantVillage CNN Crops)</option>
+                            {% for p in plants %}
+                            <option value="{{ p.name }}">{{ p.name }} ({{ p.category }})</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text small">
+                            Leave on <strong>Auto-Detect</strong> for Tomato, Potato, Apple, Grape, Corn, Bell Pepper, etc., or choose <strong>Banana</strong> / another crop directly.
+                        </div>
+                    </div>
+
+                    {% if not model_status.model_ready and not model_status.demo_mode %}
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="use_demo_mode" value="1" id="useDemoModeCheck" {% if setup_required %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="useDemoModeCheck">
+                                Preview in Clearly Labelled Demo Mode
+                            </label>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                            No trained <code>.keras</code> model is installed yet. Check this option to preview the result, history, and PDF workflow with a simulated <code>DEMO MODE</code> badge.
+                        </div>
+                    </div>
+                    {% endif %}
+
                     <button type="submit" id="analyzeSubmitBtn" class="btn btn-agro btn-lg w-100 py-3" disabled>
                         <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Analyze Leaf Disease
                     </button>
@@ -112,9 +141,9 @@
                     </div>
                 </div>
                 <ul class="list-unstyled d-grid gap-2 small text-muted mb-0">
-                    <li><i class="fa-solid fa-check text-success me-2"></i>Supported crops: Tomato, Potato, Bell Pepper, Apple, Grape, Corn, Strawberry.</li>
-                    <li><i class="fa-solid fa-check text-success me-2"></i>Images below 60% confidence trigger an automatic review warning.</li>
-                    <li><i class="fa-solid fa-check text-success me-2"></i>EXIF metadata is stripped and images are securely re-encoded.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i><strong>CNN Auto-Scan Crops (14):</strong> Apple, Blueberry, Cherry, Corn, Grape, Orange, Peach, Bell Pepper, Potato, Raspberry, Soybean, Squash, Strawberry, Tomato.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Close-up single leaves on a plain background give the highest accuracy.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Other crops (e.g. Banana, Rice, Wheat, Rose) are flagged as unsupported by the CNN—use <a href="{{ url_for('diseases.ask_assistant') }}" class="text-success fw-semibold">Ask Q&amp;A</a> for any plant!</li>
                 </ul>
             </div>
 

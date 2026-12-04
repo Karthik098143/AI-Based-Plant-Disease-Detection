@@ -7,7 +7,8 @@ flowchart TB
     Client["Client Browser (Desktop / Tablet / Mobile)<br/>HTML5, Bootstrap 5, Chart.js, Font Awesome"]
     FlaskApp["Flask Web & REST API Tier (app.py + Blueprints)"]
     Security["Security Layer<br/>Flask-Login, CSRFProtect, PBKDF2-SHA256, RBAC"]
-    ML["ML Inference Tier (ml/predict.py)<br/>OpenCV Heuristics + MobileNetV2 (224x224)"]
+    ML["ML Inference Tier (ml/predict.py)<br/>OpenCV Heuristics + Multi-ONNX Ensemble (MobileNetV2 + ResNet50 + Banana)"]
+    QA["Real-Time Web Q&A (utils/live_research.py)<br/>MySQL Search + Wikipedia/DuckDuckGo Live APIs"]
     PDF["ReportLab PDF Engine (utils/pdf_generator.py)"]
     DB[("MySQL 8 / MariaDB<br/>plant_disease_detection (10 Tables)")]
     FS[("Local Storage<br/>uploads/ & reports/ & ml/model/")]
@@ -15,6 +16,7 @@ flowchart TB
     Client <-->|HTTPS / HTTP + CSRF| FlaskApp
     FlaskApp --- Security
     FlaskApp --> ML
+    FlaskApp --> QA
     FlaskApp --> PDF
     FlaskApp <-->|SQLAlchemy ORM + PyMySQL| DB
     ML --> FS

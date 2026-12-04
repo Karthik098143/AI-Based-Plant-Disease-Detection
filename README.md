@@ -1,6 +1,6 @@
 # AgroVision AI — AI-Based Plant Disease Detection System
 
-A full-stack, production-style academic mini-project that identifies plant diseases from uploaded leaf photographs using **MobileNetV2 Transfer Learning (TensorFlow/Keras)**, **Flask**, **MySQL (SQLAlchemy)**, **Bootstrap 5**, **Chart.js**, and **ReportLab PDF generation**.
+A full-stack, production-style academic mini-project that identifies plant diseases from uploaded leaf photographs using **MobileNetV2 Transfer Learning**, **ONNX Runtime Multi-Model Inference**, **Flask**, **MySQL (SQLAlchemy)**, **Bootstrap 5**, **Chart.js**, and **ReportLab PDF generation**.
 
 > **Diagnostic Disclaimer:** Predictions include calibrated confidence scores and are intended strictly as decision-support screening aids—not guaranteed diagnoses. Low-confidence or unsupported images should always be reviewed by a qualified agricultural expert.
 
@@ -8,22 +8,23 @@ A full-stack, production-style academic mini-project that identifies plant disea
 
 ## Key Features
 
-- **Real Deep Learning Pipeline**: MobileNetV2 (`224 × 224` RGB) transfer learning with data augmentation (`RandomFlip`, `RandomRotation`, `RandomZoom`, `RandomContrast`), stratified Train/Validation/Test splitting, two-phase fine-tuning, and Scikit-learn evaluation (`Accuracy`, `Precision`, `Recall`, `F1-Score`, `Confusion Matrix`, `Classification Report`).
-- **20 Supported Crops (65 Classes)** across 6 categories:
+- **Real Deep Learning Inference Out-of-the-Box (ONNX + Keras)**:
+  - **Dual-CNN PlantVillage Ensemble**: `MobileNetV2` (`9.2 MB`) + `CropGuard ResNet50` (`23.8 MB`) running locally via **ONNX Runtime** (no paid APIs, fast CPU inference, and cross-verification to catch unsupported crops).
+  - **Crop-Guided & Banana Specialist Classifier**: Optional crop selector on `/detect` and one-click **Re-Analyze** on `/result/<code>` powered by `zunobotics/banana_disease_classifier` (`banana_classifier.onnx`).
+  - **Custom Training Pipeline**: `ml/train.py` & `ml/evaluate.py` for training and evaluating custom MobileNetV2 Keras weights on the full PlantVillage dataset.
+- **22 Supported Crops (67 Disease & Healthy Profiles)** across 6 categories:
   - **Vegetables**: Tomato, Potato, Bell Pepper, Squash
-  - **Fruits**: Apple, Grape, Strawberry, Peach, Cherry, Orange (Citrus), Banana, Mango
+  - **Fruits**: Apple, Grape, Strawberry, Peach, Cherry, Orange (Citrus), Banana, Mango, Blueberry, Raspberry
   - **Cereals**: Corn (Maize), Rice, Wheat
   - **Pulses & Oilseeds**: Soybean, Groundnut (Peanut)
   - **Cash Crops**: Cotton, Sugarcane
   - **Plantation**: Coffee
-- **Secure Leaf Upload & Validation**: Drag-and-drop interface, live image preview, JPG/JPEG/PNG verification via Pillow, 5 MB limit, image re-encoding, and OpenCV blur/foliage heuristics.
-- **Role-Based Access Control (RBAC)**:
-  - **Guest**: Public homepage, supported crops, AI architecture overview, searchable Disease Knowledge Library.
-  - **User**: Dashboard with Chart.js analytics, Leaf Detection, Prediction Results with confidence warnings, Detection History, PDF Report export, Feedback, Profile management.
-  - **Admin**: System KPIs, disease/crop charts, User management (activate/deactivate, role toggle), Plant & Disease CRUD, Platform detections, System audit logs.
-- **Multi-Theme UI**: Switchable between **Emerald Mist**, **Midnight Forest (Dark)**, and **Golden Harvest**.
-- **Normalized MySQL Schema (`plant_disease_detection`)**: 10 relational tables (`roles`, `users`, `plants`, `diseases`, `disease_symptoms`, `disease_treatments`, `uploaded_images`, `detection_history`, `feedback`, `system_logs`).
-- **Setup & Optional Demo Mode**: Never fakes model accuracy or random predictions. If trained weights are absent, prompts for PlantVillage training—or supports an explicit, prominently badged `DEMO_MODE=true` for UI demonstration only.
+- **Real-Time Live Web Q&A (`/ask`) & Library Fallback (`/diseases`)**:
+  - Natural-language Q&A searches the MySQL knowledge base first and automatically retrieves real-time summaries and source links from **Wikipedia & DuckDuckGo APIs** whenever local matches are missing or partial (with optional `GEMINI_API_KEY` synthesis).
+- **Secure Leaf Upload, History & PDF Reports**:
+  - Drag-and-drop preview, Pillow binary integrity check, metadata stripping, OpenCV blur/foliage checks, detection history filtering/deletion, and ReportLab PDF export.
+- **Role-Based Access Control (RBAC) & Multi-Theme UI**:
+  - Guest, User, and Admin roles with PBKDF2-SHA256 hashing, CSRF protection, audit logging, and 3 switchable themes (**Emerald Mist**, **Midnight Forest**, **Golden Harvest**).
 
 ---
 
@@ -38,9 +39,9 @@ AI-Based-Plant-Disease-Detection/
 ├── routes/
 │   ├── auth.py             # Register, login, logout, profile management
 │   ├── dashboard.py        # Public homepage, AI architecture, user dashboard
-│   ├── detection.py        # Leaf upload, ML inference, REST API, result & feedback
+│   ├── detection.py        # Leaf upload, ML inference, re-analyze, REST API, result
 │   ├── history.py          # Detection history, PDF download, record deletion
-│   ├── diseases.py         # Searchable disease knowledge library & API
+│   ├── diseases.py         # Searchable disease library, /ask Q&A, /api/ask
 │   └── admin.py            # Admin dashboard, users, plants, diseases, logs
 ├── models/
 │   ├── user.py             # Role and User models (PBKDF2-SHA256 hashing)
@@ -48,24 +49,26 @@ AI-Based-Plant-Disease-Detection/
 │   └── detection.py        # UploadedImage, DetectionHistory, Feedback, SystemLog
 ├── ml/
 │   ├── preprocess.py       # 224x224 normalization, OpenCV leaf checks, dataset scan
-│   ├── train.py            # MobileNetV2 transfer learning + fine-tuning pipeline
+│   ├── train.py            # MobileNetV2 Keras transfer learning + fine-tuning
 │   ├── evaluate.py         # Accuracy, Precision, Recall, F1, Confusion Matrix
-│   ├── predict.py          # Model inference service + explicit demo mode
-│   └── model/              # Saved Keras model (.keras), class_indices.json, metrics
+│   ├── predict.py          # Multi-ONNX + Keras inference service
+│   ├── download_models.py  # Downloads pretrained ONNX models (incl. Banana 344 MB)
+│   └── model/              # ONNX weights (plant_disease_mobilenetv2.onnx, cropguard_resnet50.onnx)
 ├── utils/
 │   ├── security.py         # @admin_required, safe redirects, audit logging
 │   ├── image_validator.py  # Pillow integrity verification & clean re-encoding
-│   └── pdf_generator.py    # ReportLab PDF diagnostic report builder
+│   ├── pdf_generator.py    # ReportLab PDF diagnostic report builder
+│   └── live_research.py    # Real-time Wikipedia/DuckDuckGo + MySQL Q&A service
 ├── templates/              # Bootstrap 5 responsive Jinja2 templates
-├── static/                 # Custom CSS & drag-and-drop JavaScript
+├── static/                 # Multi-theme CSS & drag-and-drop JavaScript
 ├── database/
 │   ├── schema.sql          # MySQL DDL for all 10 tables
 │   ├── seed.sql            # SQL seed for roles & initial crops
-│   ├── seed_data.py        # Idempotent Python seeder (20 crops, 65 classes + accounts)
+│   ├── seed_data.py        # Idempotent Python seeder (22 crops, 67 classes + accounts)
 │   ├── extended_crops.py   # Extended crop & disease profiles
 │   └── init_db.py          # Automated MySQL DB creation & seeding script
 ├── tests/
-│   └── test_app.py         # Pytest functional test suite
+│   └── test_app.py         # Pytest functional test suite (10 tests)
 └── docs/
     ├── project_report.md   # 21-chapter academic project report
     ├── architecture.md     # System & ML architecture specification
@@ -78,8 +81,8 @@ AI-Based-Plant-Disease-Detection/
 
 ### 1. Prerequisites
 - **Git**
-- **Python 3.11 or 3.12** (64-bit) — *TensorFlow 2.18 requires Python 3.9–3.12.*
-- **MySQL Server / MariaDB** (e.g. **XAMPP Control Panel** with MySQL running on `127.0.0.1:3306`)
+- **Python 3.11 or 3.12** (64-bit)
+- **MySQL / MariaDB** (e.g. **XAMPP Control Panel** running on `127.0.0.1:3306`)
 
 ### 2. Clone the Repository
 ```bash
@@ -102,30 +105,30 @@ pip install -r requirements.txt
 ```
 
 ### 4. Configure Environment Variables
-Copy `.env.example` to `.env`:
 ```powershell
 copy .env.example .env      # Windows
 # cp .env.example .env      # macOS / Linux
 ```
-Edit `.env` if your MySQL host/user/password differs from XAMPP defaults (`DB_HOST=127.0.0.1`, `DB_USER=root`, `DB_PASSWORD=` empty), and set a strong `SECRET_KEY`.
+Adjust `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `SECRET_KEY` in `.env` if your MySQL setup differs from XAMPP defaults (`root` with empty password).
 
 ### 5. Start MySQL & Initialize the Database
-Start **MySQL** (in XAMPP Control Panel or your MySQL service), then run:
+Start **MySQL** (in XAMPP Control Panel), then run:
 ```powershell
 .\.venv\Scripts\python.exe database\init_db.py
 ```
-This automatically creates the `plant_disease_detection` database, all 10 tables, default Admin/User accounts, and all **20 crops / 65 disease profiles**.
+This creates `plant_disease_detection`, all **10 tables**, default accounts, and **22 crops / 67 disease profiles**.
 
-### 6. Prepare Dataset & Train the MobileNetV2 Model (For Real AI Inference)
-1. Download the **PlantVillage** color dataset from Kaggle:
-   - `https://www.kaggle.com/datasets/abdallahalidev/plantvillage-dataset`
-2. Place the class folders (e.g., `Tomato___Early_blight`, `Potato___Late_blight`, `Apple___Apple_scab`, etc.) inside `ml/dataset/`.
-3. Train and evaluate the model:
-   ```powershell
-   .\.venv\Scripts\python.exe ml\train.py --epochs 12 --fine-tune-epochs 5
-   .\.venv\Scripts\python.exe ml\evaluate.py
-   ```
-   > **Optional Demo Mode (UI Preview Without Dataset):** If you want to test the upload, result, and PDF report flow before downloading the dataset, set `DEMO_MODE=true` in `.env` (demo outputs are clearly tagged `DEMO MODE`).
+### 6. Download Optional Large Banana ONNX Model
+The core PlantVillage Dual-CNN ONNX weights (`plant_disease_mobilenetv2.onnx` and `cropguard_resnet50.onnx`) are already included in `ml/model/`. To also enable the dedicated Banana leaf classifier (`344 MB`, excluded from Git due to GitHub's 100 MB limit), run:
+```powershell
+.\.venv\Scripts\python.exe ml\download_models.py
+```
+
+*(Optional)* To train your own Keras model from scratch on the PlantVillage dataset, place class folders in `ml/dataset/` and run:
+```powershell
+.\.venv\Scripts\python.exe ml\train.py --epochs 12 --fine-tune-epochs 5
+.\.venv\Scripts\python.exe ml\evaluate.py
+```
 
 ### 7. Run the Application
 ```powershell

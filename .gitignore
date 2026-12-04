@@ -25,6 +25,7 @@ ml/dataset/*
 !ml/dataset/.gitkeep
 ml/model/*.keras
 ml/model/*.h5
+ml/model/banana_classifier.onnx
 
 # IDE & OS Files
 .vscode/

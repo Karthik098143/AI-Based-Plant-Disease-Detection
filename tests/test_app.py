@@ -47,6 +47,8 @@ def test_env(tmp_path):
         MODEL_DIR = str(tmp_path / "model")
         MODEL_PATH = str(tmp_path / "model" / "plant_disease_mobilenetv2.keras")
         CLASS_INDEX_PATH = str(tmp_path / "model" / "class_indices.json")
+        ONNX_MODEL_PATH = str(tmp_path / "model" / "plant_disease_mobilenetv2.onnx")
+        ONNX_CONFIG_PATH = str(tmp_path / "model" / "onnx_config.json")
         METRICS_PATH = str(tmp_path / "model" / "evaluation_metrics.json")
         DEMO_MODE = False
 
@@ -100,7 +102,7 @@ def test_seed_data_and_public_pages(client):
 
     res_all_api = client.get("/api/diseases")
     assert res_all_api.status_code == 200
-    assert res_all_api.get_json()["count"] == 65
+    assert res_all_api.get_json()["count"] == 67
 
 
 def test_registration_login_logout_and_profile(client, test_env):
@@ -195,7 +197,7 @@ def test_invalid_image_rejection_and_setup_mode(client):
     )
     assert b"Unsupported file format" in res_gif.data
 
-    # Valid image when model is not trained and DEMO_MODE=false
+    # Valid image when model is not trained and DEMO_MODE=false (without opt-in)
     jpg_buf = _make_leaf_image_bytes(fmt="JPEG")
     res_valid = client.post(
         "/detect",
@@ -204,6 +206,17 @@ def test_invalid_image_rejection_and_setup_mode(client):
         follow_redirects=True,
     )
     assert b"Trained MobileNetV2 model weights were not found" in res_valid.data
+
+    # Valid image with explicit UI Demo Mode opt-in checkbox
+    jpg_buf2 = _make_leaf_image_bytes(fmt="JPEG")
+    res_demo_opt = client.post(
+        "/detect",
+        data={"leaf_image": (jpg_buf2, "tomato_leaf.jpg"), "use_demo_mode": "1"},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert res_demo_opt.status_code == 200
+    assert b"DEMO MODE OUTPUT" in res_demo_opt.data
 
 
 def test_demo_mode_detection_history_pdf_and_delete(client, test_env):
@@ -391,3 +404,116 @@ def test_admin_operations(client, test_env):
 
     res_del = client.post(f"/admin/diseases/{tb_id}/delete", follow_redirects=True)
     assert b"Deleted disease" in res_del.data
+
+
+def test_realtime_qa_and_library_web_fallback(client, monkeypatch):
+    """Test local Q&A matching and automatic real-time web collection when local DB has no match."""
+    # 1. Natural-language question matching local DB
+    res_local = client.get("/api/ask?q=How+to+prevent+rice+leaf+blast")
+    assert res_local.status_code == 200
+    payload_local = res_local.get_json()
+    assert payload_local["ok"] is True
+    assert len(payload_local["local_matches"]) >= 1
+    assert any("Rice" in m["plant"] for m in payload_local["local_matches"])
+
+    # 2. Mock external Wikipedia API response for an uncatalogued crop query
+    class FakeResp:
+        def __init__(self, status_code, json_data):
+            self.status_code = status_code
+            self._json = json_data
+
+        def json(self):
+            return self._json
+
+    def fake_get(url, params=None, headers=None, timeout=5.0):
+        if "w/api.php" in url:
+            return FakeResp(200, {"query": {"search": [{"title": "Alternaria porri"}]}})
+        if "page/summary" in url:
+            return FakeResp(
+                200,
+                {
+                    "title": "Alternaria porri",
+                    "extract": "Alternaria porri is a fungal plant pathogen causing purple blotch on onions.",
+                    "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Alternaria_porri"}},
+                },
+            )
+        return FakeResp(404, {})
+
+    import utils.live_research as lr
+    monkeypatch.setattr(lr.requests, "get", fake_get)
+
+    # /diseases?q=... automatic fallback
+    res_lib = client.get("/diseases?q=onion+purple+blotch")
+    assert res_lib.status_code == 200
+    assert b"Real-Time Web Collection" in res_lib.data
+    assert b"Alternaria porri" in res_lib.data
+
+    # /ask interactive Q&A page
+    res_ask = client.post("/ask", data={"q": "What causes onion purple blotch?"}, follow_redirects=True)
+    assert res_ask.status_code == 200
+    assert b"Alternaria porri" in res_ask.data
+    assert b"Wikipedia Live API" in res_ask.data
+
+
+def test_real_onnx_mobilenetv2_inference(client, test_env):
+    """Run real ONNX Runtime MobileNetV2 PlantVillage inference when model.onnx is installed."""
+    from config import Config
+
+    if not os.path.isfile(Config.ONNX_MODEL_PATH):
+        pytest.skip("ONNX model file not present")
+
+    app, _ = test_env
+    app.config["ONNX_MODEL_PATH"] = Config.ONNX_MODEL_PATH
+    app.config["ONNX_CONFIG_PATH"] = Config.ONNX_CONFIG_PATH
+    app.config["DEMO_MODE"] = False
+
+    _login(client, "user@agrovision.local", "Farmer@123")
+    jpg_buf = _make_leaf_image_bytes(fmt="JPEG")
+    res = client.post(
+        "/api/detect",
+        data={"leaf_image": (jpg_buf, "leaf.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["ok"] is True
+    assert data["is_demo_prediction"] is False
+    assert data["confidence_percent"] > 0
+    assert len(data["top_predictions"]) == 3
+
+
+def test_banana_crop_selected_and_reanalyze(client, test_env):
+    """Verify crop-specific Banana ONNX inference and result re-analysis endpoint."""
+    from config import Config
+
+    if not os.path.isfile(Config.BANANA_ONNX_PATH):
+        pytest.skip("Banana ONNX model not present")
+
+    app, _ = test_env
+    app.config["ONNX_MODEL_PATH"] = Config.ONNX_MODEL_PATH
+    app.config["CROPGUARD_ONNX_PATH"] = Config.CROPGUARD_ONNX_PATH
+    app.config["BANANA_ONNX_PATH"] = Config.BANANA_ONNX_PATH
+    app.config["BANANA_CLASSES_PATH"] = Config.BANANA_CLASSES_PATH
+    app.config["DEMO_MODE"] = False
+
+    _login(client, "user@agrovision.local", "Farmer@123")
+    jpg_buf = _make_leaf_image_bytes(fmt="JPEG")
+    res = client.post(
+        "/api/detect",
+        data={"leaf_image": (jpg_buf, "banana_leaf.jpg"), "selected_crop": "Banana"},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["plant"] == "Banana"
+    assert data["is_demo_prediction"] is False
+    code = data["detection_code"]
+
+    # Also test re-analyze route on the saved record
+    res_re = client.post(
+        f"/result/{code}/reanalyze",
+        data={"selected_crop": "Banana"},
+        follow_redirects=True,
+    )
+    assert res_re.status_code == 200
+    assert b"Updated diagnosis using Banana classifier" in res_re.data

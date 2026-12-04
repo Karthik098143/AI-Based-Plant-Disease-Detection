@@ -35,11 +35,31 @@
 
     {% if detection.is_unsupported %}
     <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4">
-        <h6 class="fw-bold mb-1"><i class="fa-solid fa-circle-exclamation me-2"></i>Unsupported or Non-Foliage Image Warning</h6>
-        <p class="small mb-0">
-            The classifier flagged this image as low-foliage or outside supported crop classes (Confidence: {{ "%.2f"|format(detection.confidence_percent) }}%).
-            Please upload a clear photo of a supported crop leaf or consult an agricultural expert.
+        <h6 class="fw-bold mb-1"><i class="fa-solid fa-circle-exclamation me-2"></i>Unsupported Crop or Uncertain Leaf Image</h6>
+        <p class="small mb-2">
+            {{ detection.notes or "The CNN models did not find a consistent match across the 14 PlantVillage crops (Confidence: " ~ ("%.2f"|format(detection.confidence_percent)) ~ "%)." }}
         </p>
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="d-flex gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="selected_crop" class="form-select form-select-sm" required>
+                        <option value="">Select Crop &amp; Re-Analyze Image...</option>
+                        {% for p in plants %}
+                        <option value="{{ p.name }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-agro text-nowrap">Re-Analyze</button>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="get" action="{{ url_for('diseases.ask_assistant') }}" class="d-flex gap-2">
+                    <input type="text" name="q" class="form-control form-control-sm" placeholder="Or ask Q&amp;A (e.g. Rose black spot)" required>
+                    <input type="hidden" name="include_web" value="1">
+                    <button type="submit" class="btn btn-sm btn-dark text-nowrap">Live Care Guide</button>
+                </form>
+            </div>
+        </div>
     </div>
     {% elif detection.is_low_confidence %}
     <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
@@ -217,11 +237,36 @@
                 </p>
             </div>
             {% else %}
-            <div class="agro-card p-4">
-                <h5 class="fw-bold">No Matching Knowledge Profile</h5>
-                <p class="small text-muted mb-0">
-                    This detection did not map to a supported plant disease class in the knowledge base. Please capture a clearer leaf photograph or consult your local agricultural extension office.
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-2">Identify Your Crop to Load Full Care &amp; Solution</h5>
+                <p class="small text-muted mb-3">
+                    Select the plant species for this leaf image to run our crop-specific classifier and load full symptoms, prevention, and treatment recommendations:
                 </p>
+                <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="d-flex flex-wrap gap-2 mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="selected_crop" class="form-select" style="max-width: 280px;" required>
+                        <option value="">Choose Plant Species...</option>
+                        {% for p in plants %}
+                        <option value="{{ p.name }}">{{ p.name }} ({{ p.category }})</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-agro">Analyze with Selected Crop</button>
+                </form>
+
+                {% if candidate_diseases %}
+                <h6 class="fw-bold small text-muted mt-3 mb-2">Closest Visual Knowledge Profiles</h6>
+                <div class="d-grid gap-2">
+                    {% for cd in candidate_diseases %}
+                    <a href="{{ url_for('diseases.disease_detail', disease_id=cd.id) }}" class="p-3 rounded-3 bg-light border text-decoration-none text-dark d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong class="small">{{ cd.plant.name }} — {{ cd.name }}</strong>
+                            <div class="small text-muted">{{ cd.description[:95] }}...</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-success"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
             {% endif %}
         </div>

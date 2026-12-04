@@ -5,7 +5,7 @@
 
 ## 1. Abstract
 
-Agricultural productivity faces persistent threats from foliar pathogens—including fungi, bacteria, oomycetes, viruses, and pests—that reduce crop yield and quality when misdiagnosed or detected late. Traditional visual inspection requires specialized agronomic expertise that is often inaccessible to smallholder growers in rural regions. This project presents **AgroVision AI**, a full-stack web application for automated plant leaf disease screening using Convolutional Neural Networks (CNNs) and **MobileNetV2 transfer learning**. Built with **Python, Flask, TensorFlow/Keras, OpenCV, SQLAlchemy, MySQL, Bootstrap 5, Chart.js, and ReportLab**, the platform provides secure leaf image upload and validation, real-time classification across 7 crops and 29 disease/healthy classes aligned with the PlantVillage taxonomy, calibrated confidence scores with low-confidence and unsupported-image advisories, a normalized 10-table MySQL knowledge base and audit log, downloadable PDF diagnostic reports, and role-based dashboards for Guests, Users, and Administrators.
+Agricultural productivity faces persistent threats from foliar pathogens—including fungi, bacteria, oomycetes, viruses, and pests—that reduce crop yield and quality when misdiagnosed or detected late. Traditional visual inspection requires specialized agronomic expertise that is often inaccessible to smallholder growers in rural regions. This project presents **AgroVision AI**, a full-stack web application for automated plant leaf disease screening using Convolutional Neural Networks (CNNs) and **MobileNetV2 transfer learning** (deployed cross-platform via **ONNX Runtime** alongside TensorFlow/Keras training pipelines). Built with **Python, Flask, ONNX Runtime, TensorFlow/Keras, OpenCV, SQLAlchemy, MySQL, Bootstrap 5, Chart.js, and ReportLab**, the platform provides secure leaf image upload and validation, real-time classification across PlantVillage and specialist crop models, a normalized 10-table MySQL knowledge base spanning **22 crops and 67 disease/healthy profiles**, real-time Wikipedia/DuckDuckGo Q&A fallback (`/ask`), downloadable PDF diagnostic reports, and role-based dashboards for Guests, Users, and Administrators.
 
 ---
 
@@ -50,7 +50,8 @@ Conventional and baseline academic approaches typically suffer from one or more 
 The proposed **AgroVision AI** system integrates:
 - **Frontend Tier**: Responsive Bootstrap 5 SaaS interface with Chart.js analytics, Font Awesome iconography, and drag-and-drop image previews.
 - **Backend Tier**: Modular Flask blueprints (`auth`, `dashboard`, `detection`, `history`, `diseases`, `admin`) protected by CSRF tokens, Flask-Login sessions, and PBKDF2-SHA256 password hashing.
-- **ML Tier**: Two-phase MobileNetV2 transfer learning pipeline (`ml/train.py`), held-out test evaluation (`ml/evaluate.py`), OpenCV visual quality checks (`ml/preprocess.py`), and cached inference (`ml/predict.py`).
+- **ML Tier**: Two-phase MobileNetV2 transfer learning pipeline (`ml/train.py`), held-out test evaluation (`ml/evaluate.py`), OpenCV visual quality checks (`ml/preprocess.py`), Multi-ONNX inference ensemble (`MobileNetV2 + CropGuard ResNet50 + Banana ONNX` in `ml/predict.py`), and `ml/download_models.py`.
+- **Real-Time Q&A Tier**: `utils/live_research.py` scoring MySQL profiles and collecting live Wikipedia/DuckDuckGo scientific summaries when local matches are missing.
 - **Data Tier**: 10-table normalized MySQL database (`plant_disease_detection`) managed via SQLAlchemy ORM.
 
 ---

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_crop_icon.html" import crop_svg %}
+{% block title %}Ask Live Agronomist Q&amp;A — AgroVision AI{% endblock %}
+
+{% block content %}
+<section class="page-banner page-banner-subtle mb-4 py-4">
+    <div class="container">
+        <span class="hero-pill mb-2"><i class="fa-solid fa-bolt"></i> Real-Time Knowledge Retrieval</span>
+        <h1 class="fw-bold mb-1">Ask Plant Health Questions</h1>
+        <p class="text-white-50 mb-0 small">
+            Searches local MySQL profiles first and collects real-time scientific summaries from live web sources whenever needed.
+        </p>
+    </div>
+</section>
+
+<div class="container pb-5">
+    <div class="agro-card p-4 mb-4">
+        <form method="post" action="{{ url_for('diseases.ask_assistant') }}" id="askForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-9">
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-comment-dots text-success"></i></span>
+                        <input type="text" name="q" value="{{ question }}" class="form-control" placeholder="Ask anything e.g. 'What causes onion purple blotch?' or 'How to prevent tomato late blight?'" required autofocus>
+                    </div>
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button type="submit" class="btn btn-agro btn-lg">
+                        <i class="fa-solid fa-magnifying-glass me-2"></i> Get Answer
+                    </button>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="include_web" value="1" id="includeWebCheck" {% if force_web %}checked{% endif %}>
+                    <label class="form-check-label small text-muted" for="includeWebCheck">
+                        Always include live web sources (even when local matches exist)
+                    </label>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('diseases.ask_assistant', q='How to prevent tomato late blight?') }}" class="filter-chip py-1 px-2" style="font-size:0.78rem;">Tomato Late Blight</a>
+                    <a href="{{ url_for('diseases.ask_assistant', q='Onion purple blotch symptoms and control', include_web=1) }}" class="filter-chip py-1 px-2" style="font-size:0.78rem;">Onion Purple Blotch (Live Web)</a>
+                    <a href="{{ url_for('diseases.ask_assistant', q='Chili leaf curl virus', include_web=1) }}" class="filter-chip py-1 px-2" style="font-size:0.78rem;">Chili Leaf Curl (Live Web)</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {% if answer %}
+    <!-- Synthesized Output -->
+    <div class="agro-card p-4 mb-4 border-success">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="kpi-icon bg-success text-white" style="width:38px;height:38px;font-size:1rem;"><i class="fa-solid fa-robot"></i></span>
+                <div>
+                    <h5 class="fw-bold mb-0">Answer for: "{{ answer.query }}"</h5>
+                    <div class="small text-muted">Retrieved {{ answer.answered_at }}</div>
+                </div>
+            </div>
+            <div>
+                {% if answer.used_realtime_web and answer.web_sources %}
+                <span class="badge badge-info-soft px-3 py-2"><i class="fa-solid fa-globe me-1"></i> Live Web + Knowledge Base</span>
+                {% else %}
+                <span class="badge badge-healthy px-3 py-2"><i class="fa-solid fa-database me-1"></i> AgroVision Knowledge Base</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <p class="mb-3">{{ answer.synthesized_answer }}</p>
+
+        {% if answer.error_note %}
+        <div class="alert alert-warning small border-0 mb-0">{{ answer.error_note }}</div>
+        {% endif %}
+
+        <div class="small text-muted pt-2 border-top">
+            <i class="fa-solid fa-circle-info text-warning me-1"></i>
+            Advisory: Always confirm diagnosis and local chemical labels with a certified agricultural extension specialist.
+        </div>
+    </div>
+
+    <div class="row g-4">
+        {% if answer.local_matches %}
+        <div class="col-lg-6">
+            <div class="agro-card p-4 h-100">
+                <h6 class="fw-bold text-success mb-3"><i class="fa-solid fa-database me-2"></i>Matching Local Profiles ({{ answer.local_matches|length }})</h6>
+                <div class="d-grid gap-3">
+                    {% for d in answer.local_matches %}
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="d-flex align-items-center gap-2 fw-bold">
+                                {{ crop_svg(d.plant.name, 22) }} {{ d.plant.name }} — {{ d.name }}
+                            </span>
+                            <span class="badge {% if d.is_healthy %}badge-healthy{% else %}badge-diseased{% endif %}">{{ d.disease_category }}</span>
+                        </div>
+                        <p class="small text-muted mb-2">{{ d.description }}</p>
+                        <a href="{{ url_for('diseases.disease_detail', disease_id=d.id) }}" class="small fw-semibold text-success text-decoration-none">
+                            Open Full Guide <i class="fa-solid fa-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if answer.web_sources %}
+        <div class="{% if answer.local_matches %}col-lg-6{% else %}col-12{% endif %}">
+            <div class="agro-card p-4 h-100">
+                <h6 class="fw-bold text-primary mb-3"><i class="fa-solid fa-globe me-2"></i>Real-Time Web Sources ({{ answer.web_sources|length }})</h6>
+                <div class="d-grid gap-3">
+                    {% for ws in answer.web_sources %}
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small">{{ ws.title }}</strong>
+                            <span class="badge badge-info-soft">{{ ws.provider }}</span>
+                        </div>
+                        <p class="small text-muted mb-2">{{ ws.summary }}</p>
+                        <a href="{{ ws.url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none">
+                            Read Source <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

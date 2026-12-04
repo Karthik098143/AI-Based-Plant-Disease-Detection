@@ -120,6 +120,24 @@ EXTENDED_PLANTS_DATA: List[Dict] = [
             "coffee leaf rust on leaf undersides."
         ),
     },
+    {
+        "name": "Blueberry",
+        "scientific_name": "Vaccinium corymbosum",
+        "category": "Fruit",
+        "description": (
+            "Acid-loving perennial berry shrub cultivated in temperate orchards and prone "
+            "to fungal leaf spots under prolonged wetness."
+        ),
+    },
+    {
+        "name": "Raspberry",
+        "scientific_name": "Rubus idaeus",
+        "category": "Fruit",
+        "description": (
+            "Caneberry fruit crop requiring good trellis airflow to avoid foliar rusts and "
+            "cane blights."
+        ),
+    },
 ]
 
 EXTENDED_DISEASES_DATA: List[Dict] = [
@@ -843,5 +861,41 @@ EXTENDED_DISEASES_DATA: List[Dict] = [
         "expert_consultation_advice": "Consult a plantation advisor if berry disease or stem borer damage appears.",
         "symptoms": [("Healthy Glossy Coffee Leaf", "Deep green waxy leaf free of yellow spots or orange powder.", "Leaf")],
         "treatments": [("Preventive", "Estate Shade & Nutrition", "Continue balanced organic mulch and shade regulation.", "No treatment needed.")],
+    },
+
+    # ---------------- BLUEBERRY ----------------
+    {
+        "plant": "Blueberry",
+        "class_label": "Blueberry___healthy",
+        "name": "Healthy Blueberry Leaf",
+        "scientific_name": None,
+        "disease_category": "Healthy",
+        "is_healthy": True,
+        "severity_level": "None",
+        "description": "Healthy elliptical blueberry leaf with uniform green color and clean margins.",
+        "causes": "No pathogen detected.",
+        "prevention": "Maintain acidic soil pH (4.5-5.5), pine-bark mulch, and drip irrigation.",
+        "agricultural_practices": "Prune old canes annually to promote canopy airflow.",
+        "expert_consultation_advice": "Consult a berry specialist if interveinal iron chlorosis or mummy berry cup symptoms appear.",
+        "symptoms": [("Healthy Elliptical Leaf", "Clean green leaf blade without scorch or necrotic spots.", "Leaf")],
+        "treatments": [("Preventive", "Acidic Mulch & Pruning", "Maintain soil pH 4.5-5.5 and steady moisture.", "No treatment needed.")],
+    },
+
+    # ---------------- RASPBERRY ----------------
+    {
+        "plant": "Raspberry",
+        "class_label": "Raspberry___healthy",
+        "name": "Healthy Raspberry Leaf",
+        "scientific_name": None,
+        "disease_category": "Healthy",
+        "is_healthy": True,
+        "severity_level": "None",
+        "description": "Healthy compound raspberry leaf with serrated leaflets and clean green veins.",
+        "causes": "No pathogen detected.",
+        "prevention": "Train canes on open trellises, remove spent floricanes, and irrigate at root level.",
+        "agricultural_practices": "Maintain weed-free rows and inspect undersides for rust or mites.",
+        "expert_consultation_advice": "Consult an extension advisor if cane spur lesions or crumbly berry symptoms occur.",
+        "symptoms": [("Healthy Compound Leaflets", "Vibrant green serrated leaflets without rust pustules.", "Leaf")],
+        "treatments": [("Preventive", "Trellis & Cane Hygiene", "Remove fruited canes post-harvest.", "No treatment needed.")],
     },
 ]

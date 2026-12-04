@@ -36,7 +36,11 @@ def _generate_detection_code() -> str:
     return f"DET-{date_part}-{rand_part}"
 
 
-def _run_detection_pipeline(file_storage):
+def _run_detection_pipeline(
+    file_storage,
+    allow_demo_override: bool = False,
+    selected_crop: str | None = None,
+):
     """Validate uploaded leaf image, run ML prediction, and persist DB record."""
     saved_info = validate_and_save_image(
         file_storage=file_storage,
@@ -52,8 +56,13 @@ def _run_detection_pipeline(file_storage):
         class_index_path=current_app.config["CLASS_INDEX_PATH"],
         confidence_threshold=current_app.config["CONFIDENCE_THRESHOLD"],
         unsupported_threshold=current_app.config["UNSUPPORTED_THRESHOLD"],
-        demo_mode=current_app.config.get("DEMO_MODE", False),
+        demo_mode=bool(current_app.config.get("DEMO_MODE", False) or allow_demo_override),
         available_labels=available_labels,
+        onnx_model_path=current_app.config.get("ONNX_MODEL_PATH"),
+        cropguard_onnx_path=current_app.config.get("CROPGUARD_ONNX_PATH"),
+        banana_onnx_path=current_app.config.get("BANANA_ONNX_PATH"),
+        banana_classes_path=current_app.config.get("BANANA_CLASSES_PATH"),
+        selected_crop=selected_crop,
     )
 
     if not pred.model_ready:
@@ -126,11 +135,18 @@ def _run_detection_pipeline(file_storage):
 def detect():
     """Leaf image upload interface and detection trigger."""
     model_status = get_model_status()
+    plants = Plant.query.filter_by(is_active=True).order_by(Plant.name.asc()).all()
 
     if request.method == "POST":
         file_storage = request.files.get("leaf_image")
+        allow_demo = request.form.get("use_demo_mode") == "1"
+        selected_crop = request.form.get("selected_crop", "").strip()
         try:
-            detection, pred = _run_detection_pipeline(file_storage)
+            detection, pred = _run_detection_pipeline(
+                file_storage,
+                allow_demo_override=allow_demo,
+                selected_crop=selected_crop,
+            )
         except ImageValidationError as exc:
             log_event(
                 action="INVALID_IMAGE_UPLOAD",
@@ -139,20 +155,21 @@ def detect():
                 status="WARNING",
             )
             flash(str(exc), "danger")
-            return render_template("detect.html", model_status=model_status)
+            return render_template("detect.html", model_status=model_status, plants=plants)
 
         if not pred.model_ready:
             flash(pred.message, "warning")
             return render_template(
                 "detect.html",
                 model_status=model_status,
+                plants=plants,
                 setup_required=True,
                 setup_message=pred.message,
             )
 
         return redirect(url_for("detection.view_result", detection_code=detection.detection_code))
 
-    return render_template("detect.html", model_status=model_status)
+    return render_template("detect.html", model_status=model_status, plants=plants)
 
 
 @detection_bp.route("/api/detect", methods=["POST"])
@@ -160,8 +177,9 @@ def detect():
 def api_detect():
     """REST API endpoint returning JSON plant disease inference results."""
     file_storage = request.files.get("leaf_image")
+    selected_crop = request.form.get("selected_crop", "").strip()
     try:
-        detection, pred = _run_detection_pipeline(file_storage)
+        detection, pred = _run_detection_pipeline(file_storage, selected_crop=selected_crop)
     except ImageValidationError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
 
@@ -201,13 +219,83 @@ def view_result(detection_code: str):
     existing_feedback = Feedback.query.filter_by(
         detection_id=detection.id, user_id=current_user.id
     ).first()
+    plants = Plant.query.filter_by(is_active=True).order_by(Plant.name.asc()).all()
+
+    candidate_diseases = []
+    for item in detection.top_predictions:
+        d_match = Disease.query.filter_by(class_label=item.get("class_label", "")).first()
+        if d_match and d_match not in candidate_diseases:
+            candidate_diseases.append(d_match)
 
     return render_template(
         "result.html",
         detection=detection,
         disease=detection.disease,
         existing_feedback=existing_feedback,
+        plants=plants,
+        candidate_diseases=candidate_diseases,
     )
+
+
+@detection_bp.route("/result/<string:detection_code>/reanalyze", methods=["POST"])
+@login_required
+def reanalyze_with_crop(detection_code: str):
+    """Re-run inference on an already uploaded image using a user-selected crop."""
+    detection = DetectionHistory.query.filter_by(detection_code=detection_code).first_or_404()
+    if detection.user_id != current_user.id and not current_user.is_admin:
+        abort(403)
+
+    selected_crop = request.form.get("selected_crop", "").strip()
+    if not selected_crop or not detection.uploaded_image or not os.path.exists(detection.uploaded_image.file_path):
+        flash("Please choose a crop to re-analyze this image.", "warning")
+        return redirect(url_for("detection.view_result", detection_code=detection_code))
+
+    available_labels = [d.class_label for d in Disease.query.all()]
+    pred = predictor.predict(
+        image_path=detection.uploaded_image.file_path,
+        model_path=current_app.config["MODEL_PATH"],
+        class_index_path=current_app.config["CLASS_INDEX_PATH"],
+        confidence_threshold=current_app.config["CONFIDENCE_THRESHOLD"],
+        unsupported_threshold=current_app.config["UNSUPPORTED_THRESHOLD"],
+        demo_mode=bool(current_app.config.get("DEMO_MODE", False)),
+        available_labels=available_labels,
+        onnx_model_path=current_app.config.get("ONNX_MODEL_PATH"),
+        cropguard_onnx_path=current_app.config.get("CROPGUARD_ONNX_PATH"),
+        banana_onnx_path=current_app.config.get("BANANA_ONNX_PATH"),
+        banana_classes_path=current_app.config.get("BANANA_CLASSES_PATH"),
+        selected_crop=selected_crop,
+    )
+
+    disease_obj = Disease.query.filter_by(class_label=pred.predicted_class_label).first()
+    plant_obj = (
+        disease_obj.plant
+        if disease_obj
+        else Plant.query.filter_by(name=pred.predicted_plant_name).first()
+    )
+
+    detection.plant_id = plant_obj.id if plant_obj else None
+    detection.disease_id = disease_obj.id if disease_obj else None
+    detection.predicted_class_label = pred.predicted_class_label
+    detection.predicted_plant_name = plant_obj.name if plant_obj else pred.predicted_plant_name
+    detection.predicted_disease_name = disease_obj.name if disease_obj else pred.predicted_disease_name
+    detection.confidence_score = pred.confidence_score
+    detection.health_status = pred.health_status
+    detection.is_low_confidence = pred.is_low_confidence
+    detection.is_unsupported = pred.is_unsupported
+    detection.is_demo_prediction = pred.is_demo_prediction
+    detection.top_predictions_json = json.dumps(pred.top_predictions)
+    detection.inference_time_ms = pred.inference_time_ms
+    detection.notes = pred.message or None
+    db.session.commit()
+
+    log_event(
+        action="DISEASE_REANALYZE",
+        entity_type="detection_history",
+        entity_id=detection.id,
+        details=f"Re-analyzed {detection.detection_code} as {selected_crop} -> {detection.predicted_disease_name}",
+    )
+    flash(f"Updated diagnosis using {selected_crop} classifier.", "success")
+    return redirect(url_for("detection.view_result", detection_code=detection_code))
 
 
 @detection_bp.route("/result/<string:detection_code>/feedback", methods=["POST"])
