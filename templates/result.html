@@ -34,6 +34,13 @@
     </div>
     {% endif %}
 
+    {% if detection.notes and 'Vision API fallback' in detection.notes %}
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
+        <i class="fa-solid fa-key me-2"></i>
+        <strong>Vision API Notice:</strong> {{ detection.notes }}
+    </div>
+    {% endif %}
+
     {% if detection.is_unsupported %}
     <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4">
         <h6 class="fw-bold mb-1"><i class="fa-solid fa-circle-exclamation me-2"></i>Unsupported Crop or Uncertain Leaf Image</h6>
@@ -135,6 +142,22 @@
                     {% endfor %}
                 </div>
                 {% endif %}
+
+                {% if not detection.is_unsupported %}
+                <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="mt-3 pt-3 border-top">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label small text-muted mb-1">Wrong plant detected? Switch species &amp; re-analyze:</label>
+                    <div class="input-group input-group-sm">
+                        <select name="selected_crop" class="form-select" required>
+                            <option value="">Choose plant or tree...</option>
+                            {% for p in plants %}
+                            <option value="{{ p.name }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-agro">Re-Analyze</button>
+                    </div>
+                </form>
+                {% endif %}
             </div>
 
             <!-- Feedback Form -->
@@ -224,6 +247,27 @@
                 <p class="small text-muted mb-0">{{ disease.causes }}</p>
             </div>
 
+            {% if visual_analysis and visual_analysis.get('vision_provider') %}
+            <div class="agro-card p-4 mb-4 border-start border-4 border-success">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1">
+                        <i class="fa-solid fa-sparkles me-1"></i>Real-Time {{ visual_analysis.vision_provider }} Vision Inspection
+                    </span>
+                    {% if visual_analysis.vision_model %}
+                    <small class="text-muted">{{ visual_analysis.vision_model }}</small>
+                    {% endif %}
+                </div>
+                <p class="small text-dark mb-2">{{ visual_analysis.description }}</p>
+                {% if visual_analysis.symptoms %}
+                <ul class="small text-muted mb-0">
+                    {% for sym in visual_analysis.symptoms %}
+                    <li>{{ sym }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endif %}
+
             <div class="agro-card p-4 mb-4">
                 <h5 class="fw-bold mb-3"><i class="fa-solid fa-magnifying-glass text-success me-2"></i>Visible Symptoms</h5>
                 <div class="d-grid gap-2">
@@ -262,7 +306,7 @@
                 </div>
             </div>
 
-            <div class="agro-card p-4 mb-4" style="background: #fffbeb; border-color: #fde68a;">
+            <div class="agro-card agro-advisory-card p-4 mb-4">
                 <h6 class="fw-bold text-warning-emphasis mb-2">
                     <i class="fa-solid fa-user-doctor me-2"></i>When to Consult an Agricultural Expert
                 </h6>
@@ -272,9 +316,54 @@
                 </p>
             </div>
             {% else %}
+            <div class="agro-card p-4 mb-4">
+                <h5 class="fw-bold mb-2">Select Crop Species for Targeted AI Analysis</h5>
+                <p class="small text-muted mb-3">
+                    Choose the plant species for this photo to run crop-specific classification (e.g. Banana, Tomato, Apple) or search live agronomic guides:
+                </p>
+                <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="d-flex flex-wrap gap-2 mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="selected_crop" class="form-select" style="max-width: 280px;" required>
+                        <option value="">Choose Plant Species...</option>
+                        {% for p in plants %}
+                        <option value="{{ p.name }}">{{ p.name }} ({{ p.category }})</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-agro">Analyze with Selected Crop</button>
+                </form>
+
+                {% if candidate_diseases %}
+                <h6 class="fw-bold small text-muted mt-3 mb-2">Closest Visual Knowledge Profiles</h6>
+                <div class="d-grid gap-2">
+                    {% for cd in candidate_diseases %}
+                    <a href="{{ url_for('diseases.disease_detail', disease_id=cd.id) }}" class="p-3 rounded-3 bg-light border text-decoration-none text-dark d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong class="small">{{ cd.plant.name }} — {{ cd.name }}</strong>
+                            <div class="small text-muted">{{ cd.description[:95] }}...</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-success"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
             {% if visual_analysis %}
             <div class="agro-card p-4 mb-4">
-                <span class="badge badge-warning-soft px-2 py-1 mb-2">Real-Time Visual Leaf Assessment</span>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    {% if visual_analysis.get('vision_provider') %}
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1">
+                        <i class="fa-solid fa-sparkles me-1"></i>Real-Time {{ visual_analysis.vision_provider }} Vision AI Pathology Assessment{% if visual_analysis.vision_model %} ({{ visual_analysis.vision_model }}){% endif %}
+                    </span>
+                    {% else %}
+                    <span class="badge badge-warning-soft px-2 py-1">Real-Time Morphology &amp; Pathology Assessment</span>
+                    {% endif %}
+                    {% if visual_analysis.live_url %}
+                    <a href="{{ visual_analysis.live_url }}" target="_blank" rel="noopener noreferrer" class="badge bg-success-subtle text-success-emphasis text-decoration-none border border-success-subtle px-2 py-1">
+                        <i class="fa-solid fa-globe me-1"></i>Live Source: {{ visual_analysis.live_title or "Reference" }}
+                    </a>
+                    {% endif %}
+                </div>
                 <h4 class="fw-bold text-success mb-2">Disease Description</h4>
                 <p class="small text-dark mb-3">{{ visual_analysis.description }}</p>
 
@@ -310,41 +399,67 @@
                 </ul>
             </div>
             {% endif %}
+            {% endif %}
 
-            <div class="agro-card p-4 mb-4">
-                <h5 class="fw-bold mb-2">Select Crop Species for Targeted AI Analysis</h5>
-                <p class="small text-muted mb-3">
-                    Choose the plant species for this photo to run crop-specific classification (e.g. Banana, Tomato, Apple) or search live agronomic guides:
-                </p>
-                <form method="post" action="{{ url_for('detection.reanalyze_with_crop', detection_code=detection.detection_code) }}" class="d-flex flex-wrap gap-2 mb-3">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <select name="selected_crop" class="form-select" style="max-width: 280px;" required>
-                        <option value="">Choose Plant Species...</option>
-                        {% for p in plants %}
-                        <option value="{{ p.name }}">{{ p.name }} ({{ p.category }})</option>
-                        {% endfor %}
-                    </select>
-                    <button type="submit" class="btn btn-agro">Analyze with Selected Crop</button>
-                </form>
+            {{ render_prevention_hub(prevention_plan, detection.detection_code) }}
 
-                {% if candidate_diseases %}
-                <h6 class="fw-bold small text-muted mt-3 mb-2">Closest Visual Knowledge Profiles</h6>
-                <div class="d-grid gap-2">
-                    {% for cd in candidate_diseases %}
-                    <a href="{{ url_for('diseases.disease_detail', disease_id=cd.id) }}" class="p-3 rounded-3 bg-light border text-decoration-none text-dark d-flex justify-content-between align-items-center">
-                        <div>
-                            <strong class="small">{{ cd.plant.name }} — {{ cd.name }}</strong>
-                            <div class="small text-muted">{{ cd.description[:95] }}...</div>
+            {% if online_data %}
+            <div class="agro-card p-4 mt-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <span class="badge badge-info-soft px-2 py-1 mb-1">
+                            <span class="live-dot me-1"></span> Real-Time Online Botanical &amp; Web Data
+                        </span>
+                        <h5 class="fw-bold mb-0">Live Online Reference</h5>
+                    </div>
+                    <span class="small text-muted font-mono">{{ online_data.fetched_at }}</span>
+                </div>
+
+                {% if online_data.taxon %}
+                <div class="p-3 rounded-3 bg-light border mb-3 d-flex flex-wrap align-items-center gap-3">
+                    {% if online_data.taxon.photo_url %}
+                    <img src="{{ online_data.taxon.photo_url }}" alt="{{ online_data.taxon.common_name }}" class="rounded-3 border" style="width: 78px; height: 78px; object-fit: cover;">
+                    {% endif %}
+                    <div class="flex-grow-1">
+                        <div class="fw-bold">{{ online_data.taxon.common_name }} <span class="text-muted fw-normal fst-italic small">({{ online_data.taxon.scientific_name }})</span></div>
+                        <div class="small text-muted mt-1">
+                            Taxon Rank: <strong>{{ online_data.taxon.rank }}</strong>
+                            {% if online_data.taxon.observations_count %} &bull; {{ "{:,}".format(online_data.taxon.observations_count) }} iNaturalist field observations{% endif %}
                         </div>
-                        <i class="fa-solid fa-chevron-right text-success"></i>
-                    </a>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            {% if online_data.taxon.inat_url %}
+                            <a href="{{ online_data.taxon.inat_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-agro-outline py-0 px-2" style="font-size:0.75rem;">
+                                <i class="fa-solid fa-leaf me-1"></i>iNaturalist Taxonomy
+                            </a>
+                            {% endif %}
+                            {% if online_data.taxon.taxon_wiki_url %}
+                            <a href="{{ online_data.taxon.taxon_wiki_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;">
+                                <i class="fa-brands fa-wikipedia-w me-1"></i>Botanical Wiki
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if online_data.wiki_sources %}
+                <div class="d-grid gap-2">
+                    {% for ws in online_data.wiki_sources %}
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+                            <strong class="small">{{ ws.title }}</strong>
+                            <span class="badge badge-info-soft">{{ ws.provider }}</span>
+                        </div>
+                        <p class="small text-muted mb-1">{{ ws.summary }}</p>
+                        <a href="{{ ws.url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none">
+                            Read Full Online Guide <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                        </a>
+                    </div>
                     {% endfor %}
                 </div>
                 {% endif %}
             </div>
             {% endif %}
-
-            {{ render_prevention_hub(prevention_plan, detection.detection_code) }}
         </div>
     </div>
 </div>

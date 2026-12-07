@@ -2,72 +2,158 @@
 {% block title %}AI Architecture — AgroVision AI{% endblock %}
 
 {% block content %}
-<section class="page-banner page-banner-subtle mb-4">
+<section class="page-banner page-banner-subtle mb-5">
     <div class="container">
-        <span class="hero-pill mb-2"><i class="fa-solid fa-microchip"></i> Deep Learning Architecture</span>
-        <h1 class="fw-bold mb-1">MobileNetV2 Transfer Learning Pipeline</h1>
-        <p class="text-white-50 mb-0">How AgroVision AI processes 224&times;224 leaf tensors, checks image quality, and enforces diagnostic guardrails.</p>
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-8 animate-hero-in">
+                <span class="hero-pill mb-3">
+                    <span class="live-dot"></span> Multi-Architecture Deep Learning Pipeline
+                </span>
+                <h1 class="display-5 fw-bold mb-2" style="line-height: 1.12;">
+                    Inside the <span class="text-gradient-aurora">AgroVision Neural Engine</span>
+                </h1>
+                <p class="text-white-50 mb-0" style="max-width: 640px;">
+                    A coordinated ensemble combining 7,806-species botanical recognition, 117-class pixel lesion segmentation,
+                    Vision Transformers, and OpenCV spot morphology with strict confidence guardrails.
+                </p>
+            </div>
+            <div class="col-lg-4 animate-hero-card">
+                <div class="hero-visual-card p-4" data-tilt-3d data-tilt-max="6">
+                    <div class="bento-kicker mb-2 text-white-50">RUNTIME STATUS</div>
+                    {% if model_status.model_ready %}
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="live-dot"></span>
+                        <span class="fw-bold fs-5 text-white">{{ model_status.backend }} Active</span>
+                    </div>
+                    <p class="small text-white-50 mb-0 font-mono text-truncate">{{ model_status.model_path }}</p>
+                    {% else %}
+                    <div class="fw-bold fs-5 text-warning mb-1">Setup Ready</div>
+                    <p class="small text-white-50 mb-0">Add weights or enable preview mode.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
     </div>
 </section>
 
 <div class="container pb-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-10">
-            <div class="agro-card p-4 p-lg-5 mb-4">
-                <div class="row g-3 mb-4">
-                    <div class="col-md-4">
-                        <div class="p-4 rounded-4 bg-light h-100 border">
-                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-crop-simple"></i></span>
-                            <h6 class="fw-bold">1. Input Preprocessing</h6>
-                            <p class="small text-muted mb-0">
-                                Validated JPG/PNG images are stripped of metadata, converted to RGB, resized to <code>224 &times; 224</code>,
-                                and normalized to <code>[-1, 1]</code>. OpenCV evaluates sharpness and foliage color ratios.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-4 rounded-4 bg-light h-100 border">
-                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-layer-group"></i></span>
-                            <h6 class="fw-bold">2. CNN Feature Extraction</h6>
-                            <p class="small text-muted mb-0">
-                                Depthwise separable convolutions and inverted residual bottlenecks in MobileNetV2 extract
-                                lesion rings, pustules, chlorosis halos, and leaf margins with low latency.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-4 rounded-4 bg-light h-100 border">
-                            <span class="kpi-icon bg-success text-white mb-3"><i class="fa-solid fa-shield-halved"></i></span>
-                            <h6 class="fw-bold">3. Confidence Calibration</h6>
-                            <p class="small text-muted mb-0">
-                                GlobalAveragePooling2D, BatchNormalization, Dropout, and Softmax layers output probabilities
-                                gated at <code>0.60</code> (low confidence) and <code>0.35</code> (unsupported).
-                            </p>
-                        </div>
-                    </div>
-                </div>
+    <!-- 4-Stage Pipeline Flow -->
+    <div class="mb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+            <div>
+                <div class="bento-kicker mb-1">END-TO-END INFERENCE</div>
+                <h3 class="fw-bold mb-0">How Every Leaf Photo Is Analyzed</h3>
+            </div>
+            <a href="{{ url_for('detection.detect') }}" class="btn btn-agro btn-sm rounded-pill px-4">
+                <i class="fa-solid fa-camera me-1"></i> Try Live Scan
+            </a>
+        </div>
 
-                <h4 class="fw-bold mt-2 mb-3">Model Readiness &amp; Training Workflow</h4>
-                {% if model_status.model_ready %}
-                <div class="alert alert-success border-0 rounded-3">
-                    <i class="fa-solid fa-circle-check me-2"></i>
-                    <strong>Trained Model Active:</strong> Loaded from <code>{{ model_status.model_path }}</code>.
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="arch-node" data-tilt-3d data-tilt-max="5">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="arch-step-badge">STAGE 01</span>
+                        <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-crop-simple"></i></span>
+                    </div>
+                    <h6 class="fw-bold mb-2">OpenCV Integrity &amp; Morphology</h6>
+                    <p class="small text-muted mb-0">
+                        Strips EXIF metadata, checks Laplacian sharpness &amp; foliage ratios, and measures green chlorophyll,
+                        chlorosis halos, spot counts, and outer-vs-inner necrosis.
+                    </p>
                 </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="arch-node" data-tilt-3d data-tilt-max="5">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="arch-step-badge">STAGE 02</span>
+                        <span class="kpi-icon bg-info bg-opacity-10 text-info"><i class="fa-solid fa-dna"></i></span>
+                    </div>
+                    <h6 class="fw-bold mb-2">PlantNet Species Routing</h6>
+                    <p class="small text-muted mb-0">
+                        <code>PlantNet MobileNetV4</code> (512&times;512) identifies across 7,806 botanical species to distinguish
+                        Potato, Banana, Tomato, Rose, and field crops in outdoor clutter.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="arch-node" data-tilt-3d data-tilt-max="5">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="arch-step-badge">STAGE 03</span>
+                        <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fa-solid fa-layer-group"></i></span>
+                    </div>
+                    <h6 class="fw-bold mb-2">SegFormer &amp; ViT Ensemble</h6>
+                    <p class="small text-muted mb-0">
+                        Blends <code>SegFormer-B4</code> (117 lesion classes), <code>DINOv2-Small</code>,
+                        <code>MobileNetV2</code>, <code>CropGuard ResNet50</code>, and specialist Banana ONNX models.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="arch-node" data-tilt-3d data-tilt-max="5">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="arch-step-badge">STAGE 04</span>
+                        <span class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="fa-solid fa-shield-halved"></i></span>
+                    </div>
+                    <h6 class="fw-bold mb-2">Calibration &amp; Live Grounding</h6>
+                    <p class="small text-muted mb-0">
+                        Enforces <code>0.60</code> low-confidence advisories, links 67 MySQL care profiles or live web references,
+                        builds 4-pillar prevention plans, and exports PDF reports.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Model Registry & Evaluation Metrics -->
+    <div class="agro-card p-4 p-lg-5">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6">
+                <div class="bento-kicker mb-1">ACTIVE MODEL STACK</div>
+                <h4 class="fw-bold mb-3">Multi-ONNX Ensemble Components</h4>
+                <div class="d-grid gap-2 small">
+                    <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                        <span><strong>PlantNet MobileNetV4</strong> &bull; 512&times;512 Botanical Host ID</span>
+                        <span class="badge badge-healthy">7,806 species</span>
+                    </div>
+                    <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                        <span><strong>PlantDoctor SegFormer-B4 INT8</strong> &bull; Foliar Lesion Segmentation</span>
+                        <span class="badge badge-info-soft">117 classes</span>
+                    </div>
+                    <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                        <span><strong>DINOv2 + MobileNetV2 + CropGuard ResNet50</strong> &bull; PlantVillage Ensemble</span>
+                        <span class="badge badge-warning-soft">38 classes</span>
+                    </div>
+                    <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                        <span><strong>Banana Specialist ONNX</strong> &bull; 384&times;384 Tropical Foliage</span>
+                        <span class="badge badge-healthy">17 classes</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="bento-kicker mb-1">TRAINING &amp; BENCHMARK METRICS</div>
+                <h4 class="fw-bold mb-3">Evaluation &amp; Local Training</h4>
                 {% if model_status.metrics %}
                 <div class="row g-3 mb-3">
-                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Accuracy</div><div class="fs-4 fw-bold text-success">{{ (model_status.metrics.accuracy * 100)|round(2) }}%</div></div></div>
-                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Precision</div><div class="fs-4 fw-bold">{{ (model_status.metrics.precision_weighted * 100)|round(2) }}%</div></div></div>
-                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">Recall</div><div class="fs-4 fw-bold">{{ (model_status.metrics.recall_weighted * 100)|round(2) }}%</div></div></div>
-                    <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3 text-center"><div class="small text-muted">F1-Score</div><div class="fs-4 fw-bold">{{ (model_status.metrics.f1_weighted * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6"><div class="p-3 bg-light border rounded-4 text-center"><div class="small text-muted">Accuracy</div><div class="fs-3 fw-bold text-success">{{ (model_status.metrics.accuracy * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6"><div class="p-3 bg-light border rounded-4 text-center"><div class="small text-muted">Precision</div><div class="fs-3 fw-bold">{{ (model_status.metrics.precision_weighted * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6"><div class="p-3 bg-light border rounded-4 text-center"><div class="small text-muted">Recall</div><div class="fs-3 fw-bold">{{ (model_status.metrics.recall_weighted * 100)|round(2) }}%</div></div></div>
+                    <div class="col-6"><div class="p-3 bg-light border rounded-4 text-center"><div class="small text-muted">F1-Score</div><div class="fs-3 fw-bold">{{ (model_status.metrics.f1_weighted * 100)|round(2) }}%</div></div></div>
                 </div>
-                {% endif %}
                 {% else %}
                 <div class="p-4 rounded-4 bg-light border">
-                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-terminal text-success me-2"></i>Train on PlantVillage Dataset</h6>
+                    <h6 class="fw-bold mb-2"><i class="fa-solid fa-terminal text-success me-2"></i>Pretrained ONNX &amp; Optional Keras Fine-Tuning</h6>
+                    <p class="small text-muted mb-3">
+                        Real ONNX weights run out of the box via <code>python ml/download_models.py</code>. To fine-tune a custom Keras MobileNetV2 model on your own PlantVillage dataset:
+                    </p>
                     <ol class="small text-muted mb-0 d-grid gap-1">
-                        <li>Download the PlantVillage color dataset and place class folders (e.g. <code>Tomato___Early_blight</code>) inside <code>ml/dataset/</code>.</li>
-                        <li>Run <code>.\.venv\Scripts\python.exe ml\train.py --epochs 12 --fine-tune-epochs 5</code> to train and save MobileNetV2 weights.</li>
-                        <li>Run <code>.\.venv\Scripts\python.exe ml\evaluate.py</code> to generate test accuracy, precision, recall, F1-score, and confusion matrix plots.</li>
+                        <li>Place class folders inside <code>ml/dataset/</code>.</li>
+                        <li>Run <code>python ml/train.py --epochs 12 --fine-tune-epochs 5</code>.</li>
+                        <li>Run <code>python ml/evaluate.py</code> to publish verified metrics here.</li>
                     </ol>
                 </div>
                 {% endif %}

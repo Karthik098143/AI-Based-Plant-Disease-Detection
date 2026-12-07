@@ -46,9 +46,9 @@ class Config:
     # File Upload & Report Storage
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
     REPORT_FOLDER = os.path.join(BASE_DIR, "reports")
-    MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
+    MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "10"))
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
-    ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
+    ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp", "jfif", "bmp", "tif", "tiff"}
 
     # ML Model Paths & Decision Thresholds
     ML_DIR = os.path.join(BASE_DIR, "ml")
@@ -61,6 +61,14 @@ class Config:
     CROPGUARD_CLASSES_PATH = os.path.join(MODEL_DIR, "cropguard_classes.json")
     BANANA_ONNX_PATH = os.path.join(MODEL_DIR, "banana_classifier.onnx")
     BANANA_CLASSES_PATH = os.path.join(MODEL_DIR, "banana_classes.json")
+    DINOV2_ONNX_PATH = os.path.join(MODEL_DIR, "dinov2_plant_disease.onnx")
+    DINOV2_CONFIG_PATH = os.path.join(MODEL_DIR, "dinov2_config.json")
+    PLANTNET_ONNX_PATH = os.path.join(MODEL_DIR, "plantnet_species.onnx")
+    PLANTNET_LABELS_PATH = os.path.join(MODEL_DIR, "plantnet_labels.json")
+    SEGFORMER_ONNX_PATH = os.path.join(MODEL_DIR, "segformer_plantdoctor.onnx")
+    SEGFORMER_LABELS_PATH = os.path.join(MODEL_DIR, "segformer_labels.json")
+    SIGLIP_VISION_ONNX_PATH = os.path.join(MODEL_DIR, "siglip_vision.onnx")
+    SIGLIP_EMBEDS_PATH = os.path.join(MODEL_DIR, "siglip_plant_embeds.npz")
     METRICS_PATH = os.path.join(MODEL_DIR, "evaluation_metrics.json")
 
     IMAGE_SIZE = (224, 224)
@@ -68,12 +76,18 @@ class Config:
     UNSUPPORTED_THRESHOLD = float(os.getenv("UNSUPPORTED_THRESHOLD", "0.35"))
     DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
 
+    # Real-Time Vision AI API (OpenAI / OpenRouter / Groq)
+    VISION_API_KEY = os.getenv("VISION_API_KEY", "").strip()
+    VISION_API_BASE_URL = os.getenv("VISION_API_BASE_URL", "").strip()
+    VISION_API_MODEL = os.getenv("VISION_API_MODEL", "").strip()
+
 
 class TestingConfig(Config):
     """Configuration for automated test suite."""
 
     TESTING = True
     WTF_CSRF_ENABLED = False
+    VISION_API_KEY = ""
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "TEST_DATABASE_URL",
         "sqlite:///:memory:",

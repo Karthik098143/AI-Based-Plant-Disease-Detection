@@ -6,13 +6,13 @@
     <div class="container">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <span class="hero-pill mb-2"><i class="fa-solid fa-camera"></i> AI Leaf Screening</span>
+                <span class="hero-pill mb-2"><span class="live-dot"></span> AI Leaf Screening</span>
                 <h1 class="fw-bold mb-1">Upload Plant Leaf Image</h1>
-                <p class="text-white-50 mb-0">MobileNetV2 classification with OpenCV leaf checks, confidence thresholds, and PDF export.</p>
+                <p class="text-white-50 mb-0">Multi-ONNX botanical &amp; pathology ensemble with OpenCV checks, confidence thresholds, and PDF export.</p>
             </div>
             <div>
                 {% if model_status.model_ready %}
-                <span class="badge bg-light text-success px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-circle-check me-1"></i> MobileNetV2 Ready</span>
+                <span class="badge bg-light text-success px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-circle-check me-1"></i> {{ model_status.backend }} Ready</span>
                 {% elif model_status.demo_mode %}
                 <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6"><i class="fa-solid fa-flask me-1"></i> Demo Preview Mode</span>
                 {% else %}
@@ -28,7 +28,7 @@
     <div class="row g-2 mb-4">
         <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">1</span> Select Leaf Photo</div></div>
         <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">2</span> Integrity &amp; Blur Check</div></div>
-        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">3</span> MobileNetV2 Inference</div></div>
+        <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">3</span> Multi-ONNX Inference</div></div>
         <div class="col-6 col-md-3"><div class="step-pill"><span class="step-num">4</span> Diagnosis &amp; PDF Report</div></div>
     </div>
 
@@ -49,23 +49,27 @@
                 <form id="detectForm" method="post" action="{{ url_for('detection.detect') }}" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                    <div id="leafDropZone" class="drop-zone mb-3" data-max-mb="{{ max_upload_mb }}">
-                        <input type="file" id="leafFileInput" name="leaf_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="d-none" required>
+                    <div id="leafDropZone" class="drop-zone mb-3" data-max-mb="{{ max_upload_mb }}" data-fetch-url="{{ url_for('detection.api_fetch_web_image') }}">
+                        <input type="file" id="leafFileInput" name="leaf_image" accept=".jpg,.jpeg,.png,.webp,.jfif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/bmp,image/tiff" class="d-none">
                         <div class="mb-3">
                             <span class="kpi-icon bg-success bg-opacity-10 text-success" style="width:60px;height:60px;font-size:1.5rem;">
                                 <i class="fa-solid fa-cloud-arrow-up"></i>
                             </span>
                         </div>
-                        <h4 class="fw-bold mb-1">Drag &amp; drop your leaf photo here</h4>
-                        <p class="text-muted small mb-3">
-                            or click anywhere inside this drop zone to browse from your device
-                        </p>
-                        <span class="btn btn-agro-outline btn-sm px-4 py-2">
-                            <i class="fa-solid fa-folder-open me-1"></i> Browse Image
-                        </span>
-                        <div class="small text-muted mt-3">
-                            Accepted: JPG, JPEG, PNG &bull; Maximum Size: {{ max_upload_mb }} MB &bull; Min 64&times;64 px
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <span class="btn btn-agro-outline btn-sm px-4 py-2">
+                                <i class="fa-solid fa-folder-open me-1"></i> Browse Image
+                            </span>
                         </div>
+                        <div class="small text-muted mt-3">
+                            Accepted: JPG, PNG, WebP, BMP, TIFF &bull; Max: {{ max_upload_mb }} MB
+                        </div>
+                    </div>
+
+                    <div class="input-group input-group-sm mb-3">
+                        <span class="input-group-text"><i class="fa-solid fa-link text-success"></i></span>
+                        <input type="url" id="webImageUrlInput" name="image_url" class="form-control" placeholder="Or paste an image address / Google URL here (https://...)">
+                        <button type="button" id="loadWebImageBtn" class="btn btn-agro-outline text-nowrap">Load from URL</button>
                     </div>
 
                     <div id="clientUploadError" class="alert alert-danger d-none rounded-3 small"></div>
@@ -90,13 +94,13 @@
                             <i class="fa-solid fa-seedling text-success me-1"></i> Crop Type (Optional)
                         </label>
                         <select name="selected_crop" id="selectedCropSelect" class="form-select">
-                            <option value="">Auto-Detect (14 PlantVillage CNN Crops)</option>
+                            <option value="">Auto-Detect (PlantNet + SegFormer + CNN Ensemble)</option>
                             {% for p in plants %}
                             <option value="{{ p.name }}">{{ p.name }} ({{ p.category }})</option>
                             {% endfor %}
                         </select>
                         <div class="form-text small">
-                            Leave on <strong>Auto-Detect</strong> for Tomato, Potato, Apple, Grape, Corn, Bell Pepper, etc., or choose <strong>Banana</strong> / another crop directly.
+                            Leave on <strong>Auto-Detect</strong> for automatic plant &amp; disease recognition (Tomato, Potato, Banana, Apple, Rice, Wheat, Rose, etc.), or pick a crop explicitly.
                         </div>
                     </div>
 
@@ -141,13 +145,13 @@
                     </div>
                 </div>
                 <ul class="list-unstyled d-grid gap-2 small text-muted mb-0">
-                    <li><i class="fa-solid fa-check text-success me-2"></i><strong>CNN Auto-Scan Crops (14):</strong> Apple, Blueberry, Cherry, Corn, Grape, Orange, Peach, Bell Pepper, Potato, Raspberry, Soybean, Squash, Strawberry, Tomato.</li>
-                    <li><i class="fa-solid fa-check text-success me-2"></i>Close-up single leaves on a plain background give the highest accuracy.</li>
-                    <li><i class="fa-solid fa-check text-success me-2"></i>Other crops (e.g. Banana, Rice, Wheat, Rose) are flagged as unsupported by the CNN—use <a href="{{ url_for('diseases.ask_assistant') }}" class="text-success fw-semibold">Ask Q&amp;A</a> for any plant!</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i><strong>Auto-Detected Crops:</strong> Potato, Tomato, Banana, Apple, Grape, Corn, Bell Pepper, Rice, Wheat, Coffee, Citrus, Soybean, and more via PlantNet + SegFormer.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Close-up single leaves with visible spots or veins give the sharpest diagnosis.</li>
+                    <li><i class="fa-solid fa-check text-success me-2"></i>Uncommon plants (e.g. Rose or garden species) receive real-time OpenCV morphology + live web guides—or try <a href="{{ url_for('diseases.ask_assistant') }}" class="text-success fw-semibold">Ask Q&amp;A</a>!</li>
                 </ul>
             </div>
 
-            <div class="agro-card p-4" style="background: #fffbeb; border-color: #fde68a;">
+            <div class="agro-card agro-advisory-card p-4">
                 <h6 class="fw-bold text-warning-emphasis mb-2"><i class="fa-solid fa-circle-exclamation me-2"></i>Agronomic Disclaimer</h6>
                 <p class="small text-muted mb-0">
                     AI screening predictions are decision-support aids—not guaranteed laboratory diagnoses.
@@ -161,9 +165,11 @@
 <!-- Loading Overlay -->
 <div id="analysisLoadingOverlay" class="loading-overlay">
     <div class="text-center p-4">
-        <div class="spinner-border text-light mb-3" style="width: 3.5rem; height: 3.5rem;" role="status"></div>
+        <div class="ai-orbital-loader" role="status" aria-label="Analyzing leaf image">
+            <span class="ai-orbital-core"><i class="fa-solid fa-leaf"></i></span>
+        </div>
         <h4 class="fw-bold mb-1">Analyzing Leaf Sample...</h4>
-        <p class="small text-white-50 mb-0">Validating payload, resizing to 224&times;224 RGB &amp; running MobileNetV2 inference</p>
+        <p class="small text-white-50 mb-0">Running PlantNet species recognition, SegFormer lesion segmentation &amp; Multi-ONNX classification</p>
     </div>
 </div>
 {% endblock %}

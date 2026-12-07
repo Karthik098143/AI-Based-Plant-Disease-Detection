@@ -80,12 +80,12 @@
 
                 <div class="d-flex align-items-center gap-2">
                     <!-- Theme Selector -->
-                    <div class="dropdown">
-                        <button class="btn btn-outline-light btn-sm dropdown-toggle px-2 py-2 rounded-3" type="button" data-bs-toggle="dropdown" title="Switch color theme">
+                    <div class="dropdown" id="themeDropdownWrap">
+                        <button id="themeDropdownBtn" class="btn btn-outline-light btn-sm dropdown-toggle px-2 py-2 rounded-3" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch color theme">
                             <i class="fa-solid fa-palette me-1"></i>
-                            <span id="activeThemeLabel" class="d-none d-xl-inline">Emerald Mist</span>
+                            <span id="activeThemeLabel" class="d-none d-md-inline">Emerald Mist</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2">
+                        <ul id="themeDropdownMenu" class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2">
                             <li class="px-3 py-1 small text-muted fw-semibold">Select Theme</li>
                             <li><a class="dropdown-item py-2" href="#" data-set-theme="emerald"><i class="fa-solid fa-leaf text-success me-2"></i>Emerald Mist (Default)</a></li>
                             <li><a class="dropdown-item py-2" href="#" data-set-theme="midnight"><i class="fa-solid fa-moon text-primary me-2"></i>Midnight Forest (Dark)</a></li>
@@ -194,13 +194,13 @@
                     </ul>
                 </div>
                 <div class="col-6 col-lg-4">
-                    <h6 class="text-white fw-semibold mb-2">Supported Crops (20 Crops &bull; 65 Classes)</h6>
+                    <h6 class="text-white fw-semibold mb-2">Supported Plants &amp; Trees (54 Species &bull; 133 Guides)</h6>
                     <div class="d-flex flex-wrap gap-1 mb-2">
+                        <span class="badge bg-white bg-opacity-10 fw-normal">Trees</span>
                         <span class="badge bg-white bg-opacity-10 fw-normal">Vegetables</span>
                         <span class="badge bg-white bg-opacity-10 fw-normal">Fruits</span>
+                        <span class="badge bg-white bg-opacity-10 fw-normal">Flowers &amp; Herbs</span>
                         <span class="badge bg-white bg-opacity-10 fw-normal">Cereals</span>
-                        <span class="badge bg-white bg-opacity-10 fw-normal">Pulses &amp; Oilseeds</span>
-                        <span class="badge bg-white bg-opacity-10 fw-normal">Cash Crops</span>
                         <span class="badge bg-white bg-opacity-10 fw-normal">Plantation</span>
                     </div>
                     <p class="small text-white-50 mb-0">Aligned with PlantVillage taxonomy &amp; extension management guides.</p>

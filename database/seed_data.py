@@ -6,6 +6,7 @@ from models.user import Role, User
 from models.disease import Plant, Disease, DiseaseSymptom, DiseaseTreatment
 from models.detection import SystemLog
 from database.extended_crops import EXTENDED_DISEASES_DATA, EXTENDED_PLANTS_DATA
+from database.trees_and_plants import ADDITIONAL_DISEASES_DATA, ADDITIONAL_PLANTS_DATA
 
 
 ROLES_DATA = [
@@ -1023,8 +1024,8 @@ def seed_database() -> Tuple[int, int]:
             u.set_password(acct["password"])
             db.session.add(u)
 
-    # 3. Seed plants
-    all_plants = PLANTS_DATA + EXTENDED_PLANTS_DATA
+    # 3. Seed plants & trees
+    all_plants = PLANTS_DATA + EXTENDED_PLANTS_DATA + ADDITIONAL_PLANTS_DATA
     plant_map: Dict[str, Plant] = {}
     for p_data in all_plants:
         plant = Plant.query.filter_by(name=p_data["name"]).first()
@@ -1039,7 +1040,7 @@ def seed_database() -> Tuple[int, int]:
         plant_map[p_data["name"]] = plant
 
     # 4. Seed diseases, symptoms, and treatments
-    all_diseases = DISEASES_DATA + EXTENDED_DISEASES_DATA
+    all_diseases = DISEASES_DATA + EXTENDED_DISEASES_DATA + ADDITIONAL_DISEASES_DATA
     for d_data in all_diseases:
         plant = plant_map[d_data["plant"]]
         disease = Disease.query.filter_by(class_label=d_data["class_label"]).first()

@@ -13,7 +13,6 @@ if PROJECT_ROOT not in sys.path:
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 from sklearn.model_selection import train_test_split
 import tensorflow as tf
 

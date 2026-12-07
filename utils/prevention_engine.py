@@ -1,6 +1,6 @@
 """Structured Disease Prevention & Actionable Care Plan generator."""
 
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 
 CATEGORY_PREVENTION_PLAYBOOKS: Dict[str, Dict] = {
@@ -165,6 +165,16 @@ def build_prevention_plan(
         category = category_override
     elif disease is not None:
         category = disease.disease_category
+    elif visual_analysis and visual_analysis.get("disease_category"):
+        raw_cat = str(visual_analysis["disease_category"]).strip()
+        if "nutrient" in raw_cat.lower() or "abiotic" in raw_cat.lower():
+            category = "Nutrient / Abiotic"
+        elif "pest" in raw_cat.lower() or "mite" in raw_cat.lower():
+            category = "Pest / Mite"
+        elif raw_cat in CATEGORY_PREVENTION_PLAYBOOKS:
+            category = raw_cat
+        else:
+            category = "Fungal"
     elif visual_analysis:
         m = visual_analysis.get("metrics", {})
         if m.get("yellow_pct", 0) >= 8.0 and m.get("brown_pct", 0) < 12.0:
@@ -179,7 +189,9 @@ def build_prevention_plan(
     playbook = CATEGORY_PREVENTION_PLAYBOOKS.get(
         category, CATEGORY_PREVENTION_PLAYBOOKS["Fungal"]
     )
-    severity = severity_override or (disease.severity_level if disease else "Moderate")
+    severity = severity_override or (
+        disease.severity_level if disease else (visual_analysis.get("severity") if visual_analysis else None) or "Moderate"
+    )
 
     immediate = list(playbook["immediate"])
     cultural = list(playbook["cultural"])
@@ -193,6 +205,10 @@ def build_prevention_plan(
         if disease.agricultural_practices:
             nutrition_water.insert(0, disease.agricultural_practices)
     elif visual_analysis:
+        for step in reversed(visual_analysis.get("care_steps") or []):
+            immediate.insert(0, step)
+        for prev in reversed(visual_analysis.get("prevention") or []):
+            cultural.insert(0, prev)
         m = visual_analysis.get("metrics", {})
         if m.get("yellow_pct", 0) >= 8.0:
             nutrition_water.insert(

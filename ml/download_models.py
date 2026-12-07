@@ -49,6 +49,48 @@ MODEL_ARTIFACTS = [
         "dest": Config.BANANA_CLASSES_PATH,
         "optional": True,
     },
+    {
+        "name": "DINOv2-Small PlantVillage (INT8 ONNX, 23.1 MB)",
+        "url": "https://huggingface.co/rodynaemad/plant-disease-dinov2-small/resolve/main/onnx/model_with_features_quantized.onnx",
+        "dest": Config.DINOV2_ONNX_PATH,
+        "optional": False,
+    },
+    {
+        "name": "DINOv2 PlantVillage Config JSON",
+        "url": "https://huggingface.co/rodynaemad/plant-disease-dinov2-small/resolve/main/config.json",
+        "dest": Config.DINOV2_CONFIG_PATH,
+        "optional": False,
+    },
+    {
+        "name": "PlantNet MobileNetV4 PlantCLEF2024 Species (ONNX, 49.9 MB)",
+        "url": "https://huggingface.co/PlantNet/mobilenetv4-conv-s-plantclef2024/resolve/main/onnx/model.onnx",
+        "dest": Config.PLANTNET_ONNX_PATH,
+        "optional": False,
+    },
+    {
+        "name": "PlantNet 7806-Species Labels JSON",
+        "url": "https://huggingface.co/PlantNet/mobilenetv4-conv-s-plantclef2024/resolve/main/labels.json",
+        "dest": Config.PLANTNET_LABELS_PATH,
+        "optional": False,
+    },
+    {
+        "name": "PlantDoctor SegFormer-B4 117-Class Disease (INT8 ONNX, 68.7 MB)",
+        "url": "https://huggingface.co/aungthuhein-dev/plantdoctor-segformer-b4/resolve/main/onnx/model_int8.onnx",
+        "dest": Config.SEGFORMER_ONNX_PATH,
+        "optional": False,
+    },
+    {
+        "name": "PlantDoctor SegFormer Labels JSON",
+        "url": "https://huggingface.co/aungthuhein-dev/plantdoctor-segformer-b4/resolve/main/onnx/labels.json",
+        "dest": Config.SEGFORMER_LABELS_PATH,
+        "optional": False,
+    },
+    {
+        "name": "Google SigLIP Base Vision Encoder (INT8 ONNX, 94 MB)",
+        "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/main/onnx/vision_model_int8.onnx",
+        "dest": Config.SIGLIP_VISION_ONNX_PATH,
+        "optional": False,
+    },
 ]
 
 

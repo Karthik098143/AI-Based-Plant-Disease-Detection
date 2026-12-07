@@ -17,7 +17,6 @@ from app import create_app  # noqa: E402
 from config import TestingConfig  # noqa: E402
 from database.seed_data import seed_database  # noqa: E402
 from models import db  # noqa: E402
-from models.detection import DetectionHistory, Feedback, SystemLog  # noqa: E402
 from models.disease import Disease, Plant  # noqa: E402
 from models.user import User  # noqa: E402
 
@@ -76,24 +75,30 @@ def _login(client, email, password):
 
 
 def test_seed_data_and_public_pages(client):
-    """Verify guest pages render and database seeded 20 crops and 65 disease profiles."""
+    """Verify guest pages render and database seeded 54 plants/trees and 133 disease profiles."""
     res = client.get("/")
     assert res.status_code == 200
     assert b"AI-Based Plant Disease Detection System" in res.data
     assert b"Tomato" in res.data
     assert b"Rice" in res.data
     assert b"Wheat" in res.data
-    assert b"Cotton" in res.data
-    assert b"Coffee" in res.data
+    assert b"Neem" in res.data
+    assert b"Coconut" in res.data
+    assert b"Rose" in res.data
 
     res_lib = client.get("/diseases")
     assert res_lib.status_code == 200
     assert b"Tomato Early Blight" in res_lib.data
     assert b"Rice Leaf Blast" in res_lib.data
+    assert b"Rose Black Spot" in res_lib.data
 
     res_cat = client.get("/diseases?crop_category=Cereal")
     assert res_cat.status_code == 200
     assert b"Wheat Leaf (Brown) Rust" in res_cat.data
+
+    res_tree = client.get("/diseases?crop_category=Tree")
+    assert res_tree.status_code == 200
+    assert b"Oak Powdery Mildew" in res_tree.data
 
     res_api = client.get("/api/diseases?plant=Potato")
     assert res_api.status_code == 200
@@ -102,7 +107,7 @@ def test_seed_data_and_public_pages(client):
 
     res_all_api = client.get("/api/diseases")
     assert res_all_api.status_code == 200
-    assert res_all_api.get_json()["count"] == 67
+    assert res_all_api.get_json()["count"] == 133
 
 
 def test_registration_login_logout_and_profile(client, test_env):
@@ -427,14 +432,14 @@ def test_realtime_qa_and_library_web_fallback(client, monkeypatch):
 
     def fake_get(url, params=None, headers=None, timeout=5.0):
         if "w/api.php" in url:
-            return FakeResp(200, {"query": {"search": [{"title": "Alternaria porri"}]}})
+            return FakeResp(200, {"query": {"search": [{"title": "Cardamom mosaic"}]}})
         if "page/summary" in url:
             return FakeResp(
                 200,
                 {
-                    "title": "Alternaria porri",
-                    "extract": "Alternaria porri is a fungal plant pathogen causing purple blotch on onions.",
-                    "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Alternaria_porri"}},
+                    "title": "Cardamom mosaic",
+                    "extract": "Cardamom mosaic virus (Katte disease) causes chlorotic mottling across Elettaria cardamomum foliage.",
+                    "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Cardamom"}},
                 },
             )
         return FakeResp(404, {})
@@ -442,16 +447,16 @@ def test_realtime_qa_and_library_web_fallback(client, monkeypatch):
     import utils.live_research as lr
     monkeypatch.setattr(lr.requests, "get", fake_get)
 
-    # /diseases?q=... automatic fallback
-    res_lib = client.get("/diseases?q=onion+purple+blotch")
+    # /diseases?q=... automatic fallback for uncatalogued species
+    res_lib = client.get("/diseases?q=cardamom+katte+virus")
     assert res_lib.status_code == 200
     assert b"Real-Time Web Collection" in res_lib.data
-    assert b"Alternaria porri" in res_lib.data
+    assert b"Cardamom mosaic" in res_lib.data
 
-    # /ask interactive Q&A page
-    res_ask = client.post("/ask", data={"q": "What causes onion purple blotch?"}, follow_redirects=True)
+    # /ask interactive Q&A page with real-time web lookup
+    res_ask = client.post("/ask", data={"q": "What causes cardamom katte virus?", "include_web": "1"}, follow_redirects=True)
     assert res_ask.status_code == 200
-    assert b"Alternaria porri" in res_ask.data
+    assert b"Cardamom mosaic" in res_ask.data
     assert b"Wikipedia Live API" in res_ask.data
 
 
@@ -551,3 +556,167 @@ def test_prevention_hub_and_result_playbook(client):
     assert res_det.status_code == 200
     assert b"How to Prevent &amp; Control This Condition" in res_det.data
     assert b"Interactive Action Checklist" in res_det.data
+
+
+def test_visual_morphology_differentiation_and_host_context(tmp_path):
+    """Verify different lesion morphologies and plant contexts produce distinct real-time outputs."""
+    from ml.preprocess import analyze_leaf_visual_pathology
+
+    # 1. Rose leaf with many discrete small dark spots on green tissue
+    arr_spots = np.full((224, 224, 3), (40, 145, 50), dtype=np.uint8)
+    for y in range(25, 190, 28):
+        for x in range(25, 190, 28):
+            arr_spots[y : y + 8, x : x + 8] = (70, 42, 24)
+    p_spots = tmp_path / "rose_spots.jpg"
+    Image.fromarray(arr_spots, mode="RGB").save(p_spots, format="JPEG")
+    res_rose = analyze_leaf_visual_pathology(
+        str(p_spots),
+        botanical_context={
+            "detected_plant": "Rose",
+            "detected_species": "Rosa caesia",
+            "live_title": "Diplocarpon rosae",
+            "live_summary": "Diplocarpon rosae causes black spot disease on rose leaves.",
+        },
+    )
+
+    # 2. Cucumber leaf with whitish powdery coating
+    arr_powdery = np.full((224, 224, 3), (45, 150, 55), dtype=np.uint8)
+    arr_powdery[35:155, 35:155] = (218, 220, 215)
+    p_powdery = tmp_path / "cucumber_powdery.jpg"
+    Image.fromarray(arr_powdery, mode="RGB").save(p_powdery, format="JPEG")
+    res_cuc = analyze_leaf_visual_pathology(
+        str(p_powdery),
+        botanical_context={"detected_plant": "Cucumber", "detected_species": "Cucumis sativus"},
+    )
+
+    assert res_rose["syndrome"] != res_cuc["syndrome"]
+    assert res_cuc["syndrome"] == "powdery mildew"
+    assert "rose" in res_rose["description"].lower()
+    assert "cucumber" in res_cuc["description"].lower()
+    assert "diplocarpon" in res_rose["description"].lower()
+
+
+def test_webp_upload_and_data_uri_and_url_ssrf_guard(client, test_env):
+    """Verify WebP uploads, pasted base64 data:image URIs, and SSRF protection on /api/fetch-web-image."""
+    import base64
+
+    app, _ = test_env
+    app.config["DEMO_MODE"] = True
+    _login(client, "user@agrovision.local", "Farmer@123")
+
+    # 1. WebP image upload
+    webp_buf = _make_leaf_image_bytes(fmt="WEBP")
+    res_webp = client.post(
+        "/api/detect",
+        data={"leaf_image": (webp_buf, "google_leaf.webp")},
+        content_type="multipart/form-data",
+    )
+    assert res_webp.status_code == 200
+    assert res_webp.get_json()["ok"] is True
+
+    # 2. Pasted base64 data:image URI via /api/fetch-web-image & /api/detect
+    png_bytes = _make_leaf_image_bytes(fmt="PNG").getvalue()
+    data_uri = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+    res_fetch = client.post("/api/fetch-web-image", json={"url": data_uri})
+    assert res_fetch.status_code == 200
+    fetched = res_fetch.get_json()
+    assert fetched["ok"] is True
+    assert fetched["data_url"].startswith("data:image/png;base64,")
+
+    res_uri_detect = client.post("/api/detect", data={"image_url": data_uri})
+    assert res_uri_detect.status_code == 200
+    assert res_uri_detect.get_json()["ok"] is True
+
+    # 3. SSRF private/loopback URL rejection
+    res_ssrf = client.post(
+        "/api/fetch-web-image", json={"url": "http://127.0.0.1:5000/static/css/style.css"}
+    )
+    assert res_ssrf.status_code == 400
+    assert res_ssrf.get_json()["ok"] is False
+
+
+def test_vision_api_openai_openrouter_groq_integration(client, test_env, monkeypatch):
+    """Verify Vision API provider resolution, real-time mocked leaf detection, result page, and Q&A chat."""
+    import json
+    from unittest.mock import MagicMock
+
+    from utils.live_research import answer_plant_question
+    from utils.vision_api import resolve_vision_endpoint
+
+    # 1. Verify provider auto-detection from key prefixes
+    p_or, url_or, _ = resolve_vision_endpoint("sk-or-v1-abc123")
+    p_grq, url_grq, _ = resolve_vision_endpoint("gsk_abc123")
+    p_oai, url_oai, _ = resolve_vision_endpoint("sk-proj-abc123")
+    assert p_or == "openrouter" and "openrouter.ai" in url_or
+    assert p_grq == "groq" and "api.groq.com" in url_grq
+    assert p_oai == "openai" and "api.openai.com" in url_oai
+
+    # 2. Mock Vision API response for /api/detect (unseen exotic tree leaf)
+    vision_payload = {
+        "is_plant_leaf": True,
+        "plant_name": "Banyan Tree",
+        "scientific_name": "Ficus benghalensis",
+        "disease_name": "Cercospora Leaf Spot",
+        "scientific_pathogen": "Cercospora fici",
+        "disease_category": "Fungal",
+        "is_healthy": False,
+        "severity": "Moderate",
+        "confidence": 0.91,
+        "description": "Circular dark brown leaf spots surrounded by chlorotic halos.",
+        "symptoms": ["Brown circular lesions", "Yellow halo margins"],
+        "causes": ["Warm humid foliage wetting", "Fungal spore splash"],
+        "impact": "Premature leaf drop under humid monsoon conditions.",
+        "care_steps": ["Prune heavily spotted leaves", "Switch to morning basal watering"],
+        "prevention": ["Improve canopy airflow", "Clear fallen infected leaf litter"],
+    }
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        # Return Vision JSON for image calls and text advice for text Q&A calls
+        msgs = (json or {}).get("messages", [])
+        first_content = msgs[0].get("content") if msgs else ""
+        if isinstance(first_content, list):
+            import json as _json
+
+            mock_resp.json.return_value = {
+                "choices": [{"message": {"content": _json.dumps(vision_payload)}}]
+            }
+        else:
+            mock_resp.json.return_value = {
+                "choices": [{"message": {"content": "Groq Advisory: Prune affected Banyan leaves early."}}]
+            }
+        return mock_resp
+
+    import utils.vision_api as vision_mod
+
+    monkeypatch.setattr(vision_mod.requests, "post", fake_post)
+
+    app, _ = test_env
+    app.config["VISION_API_KEY"] = "gsk_test_mock_key_123"
+    _login(client, "user@agrovision.local", "Farmer@123")
+
+    res_det = client.post(
+        "/api/detect",
+        data={"leaf_image": (_make_leaf_image_bytes(), "banyan_spot.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert res_det.status_code == 200
+    body = res_det.get_json()
+    assert body["ok"] is True
+    assert body["plant"] == "Banyan Tree"
+    assert body["disease"] == "Cercospora Leaf Spot"
+    assert abs(body["confidence"] - 0.91) < 1e-4
+
+    # 3. Verify result page renders the Vision API assessment & prevention plan
+    res_page = client.get(body["result_url"])
+    assert res_page.status_code == 200
+    assert b"GROQ" in res_page.data
+    assert b"Cercospora fici" in res_page.data
+    assert b"Circular dark brown leaf spots" in res_page.data
+
+    # 4. Verify live Q&A chat uses the configured VISION_API_KEY
+    with app.app_context():
+        qa = answer_plant_question("How to treat Banyan leaf spot?", force_web=False)
+        assert "Groq Advisory" in qa.synthesized_answer
+

@@ -1,5 +1,6 @@
 """Leaf upload, ML inference, REST API detection, result view, and feedback routes."""
 
+import base64
 import json
 import os
 import uuid
@@ -23,8 +24,17 @@ from models import db
 from models.detection import DetectionHistory, Feedback, UploadedImage
 from models.disease import Disease, Plant
 from ml.predict import get_model_status, predictor
-from ml.preprocess import analyze_leaf_visual_pathology
-from utils.image_validator import ImageValidationError, validate_and_save_image
+from utils.image_validator import (
+    FORMAT_TO_EXT,
+    FORMAT_TO_MIME,
+    ImageValidationError,
+    decode_data_uri_bytes,
+    fetch_image_bytes_from_url,
+    normalize_image_bytes_to_clean_payload,
+    save_validated_image_bytes,
+    validate_and_save_image,
+)
+from utils.live_research import build_detection_visual_context, fetch_realtime_online_agronomy
 from utils.prevention_engine import build_prevention_plan
 from utils.security import log_event
 
@@ -38,32 +48,85 @@ def _generate_detection_code() -> str:
     return f"DET-{date_part}-{rand_part}"
 
 
+def _predict_with_app_config(
+    image_path: str,
+    available_labels: list[str],
+    allow_demo_override: bool = False,
+    selected_crop: str | None = None,
+):
+    """Run multi-model prediction using all configured Flask model paths and live Vision API key."""
+    from utils.vision_api import get_live_vision_config
+
+    cfg = current_app.config
+    vis_key, vis_url, vis_model = get_live_vision_config(cfg)
+    return predictor.predict(
+        image_path=image_path,
+        model_path=cfg["MODEL_PATH"],
+        class_index_path=cfg["CLASS_INDEX_PATH"],
+        confidence_threshold=cfg["CONFIDENCE_THRESHOLD"],
+        unsupported_threshold=cfg["UNSUPPORTED_THRESHOLD"],
+        demo_mode=bool(cfg.get("DEMO_MODE", False) or allow_demo_override),
+        available_labels=available_labels,
+        onnx_model_path=cfg.get("ONNX_MODEL_PATH"),
+        cropguard_onnx_path=cfg.get("CROPGUARD_ONNX_PATH"),
+        banana_onnx_path=cfg.get("BANANA_ONNX_PATH"),
+        banana_classes_path=cfg.get("BANANA_CLASSES_PATH"),
+        selected_crop=selected_crop,
+        dinov2_onnx_path=cfg.get("DINOV2_ONNX_PATH"),
+        plantnet_onnx_path=cfg.get("PLANTNET_ONNX_PATH"),
+        plantnet_labels_path=cfg.get("PLANTNET_LABELS_PATH"),
+        segformer_onnx_path=cfg.get("SEGFORMER_ONNX_PATH"),
+        segformer_labels_path=cfg.get("SEGFORMER_LABELS_PATH"),
+        siglip_vision_path=cfg.get("SIGLIP_VISION_ONNX_PATH"),
+        siglip_embeds_path=cfg.get("SIGLIP_EMBEDS_PATH"),
+        vision_api_key=vis_key,
+        vision_api_base_url=vis_url,
+        vision_api_model=vis_model,
+    )
+
+
 def _run_detection_pipeline(
     file_storage,
     allow_demo_override: bool = False,
     selected_crop: str | None = None,
+    image_url: str | None = None,
 ):
-    """Validate uploaded leaf image, run ML prediction, and persist DB record."""
-    saved_info = validate_and_save_image(
-        file_storage=file_storage,
-        upload_folder=current_app.config["UPLOAD_FOLDER"],
-        allowed_extensions=current_app.config["ALLOWED_EXTENSIONS"],
-        max_bytes=current_app.config["MAX_CONTENT_LENGTH"],
-    )
+    """Validate uploaded or pasted/URL leaf image, run ML prediction, and persist DB record."""
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
+    max_bytes = current_app.config["MAX_CONTENT_LENGTH"]
+
+    if file_storage and file_storage.filename:
+        saved_info = validate_and_save_image(
+            file_storage=file_storage,
+            upload_folder=upload_folder,
+            allowed_extensions=current_app.config["ALLOWED_EXTENSIONS"],
+            max_bytes=max_bytes,
+        )
+    elif image_url and image_url.strip():
+        clean_src = image_url.strip()
+        if clean_src.startswith("data:image/"):
+            raw_bytes, name = decode_data_uri_bytes(clean_src, max_bytes=max_bytes)
+        else:
+            raw_bytes, name = fetch_image_bytes_from_url(clean_src, max_bytes=max_bytes)
+        saved_info = save_validated_image_bytes(
+            raw_bytes=raw_bytes,
+            original_name=name,
+            upload_folder=upload_folder,
+            max_bytes=max_bytes,
+        )
+    else:
+        saved_info = validate_and_save_image(
+            file_storage=file_storage,
+            upload_folder=upload_folder,
+            allowed_extensions=current_app.config["ALLOWED_EXTENSIONS"],
+            max_bytes=max_bytes,
+        )
 
     available_labels = [d.class_label for d in Disease.query.all()]
-    pred = predictor.predict(
+    pred = _predict_with_app_config(
         image_path=saved_info.file_path,
-        model_path=current_app.config["MODEL_PATH"],
-        class_index_path=current_app.config["CLASS_INDEX_PATH"],
-        confidence_threshold=current_app.config["CONFIDENCE_THRESHOLD"],
-        unsupported_threshold=current_app.config["UNSUPPORTED_THRESHOLD"],
-        demo_mode=bool(current_app.config.get("DEMO_MODE", False) or allow_demo_override),
         available_labels=available_labels,
-        onnx_model_path=current_app.config.get("ONNX_MODEL_PATH"),
-        cropguard_onnx_path=current_app.config.get("CROPGUARD_ONNX_PATH"),
-        banana_onnx_path=current_app.config.get("BANANA_ONNX_PATH"),
-        banana_classes_path=current_app.config.get("BANANA_CLASSES_PATH"),
+        allow_demo_override=allow_demo_override,
         selected_crop=selected_crop,
     )
 
@@ -141,6 +204,7 @@ def detect():
 
     if request.method == "POST":
         file_storage = request.files.get("leaf_image")
+        image_url = request.form.get("image_url", "").strip()
         allow_demo = request.form.get("use_demo_mode") == "1"
         selected_crop = request.form.get("selected_crop", "").strip()
         try:
@@ -148,6 +212,7 @@ def detect():
                 file_storage,
                 allow_demo_override=allow_demo,
                 selected_crop=selected_crop,
+                image_url=image_url,
             )
         except ImageValidationError as exc:
             log_event(
@@ -174,14 +239,57 @@ def detect():
     return render_template("detect.html", model_status=model_status, plants=plants)
 
 
+@detection_bp.route("/api/fetch-web-image", methods=["POST"])
+@login_required
+def api_fetch_web_image():
+    """Fetch a public Google/website image URL or data URI safely and return normalized image preview."""
+    payload = request.get_json(silent=True) or {}
+    raw_url = (payload.get("url") or request.form.get("url") or "").strip()
+    if not raw_url:
+        return jsonify({"ok": False, "error": "Please paste an image URL first."}), 400
+
+    max_bytes = current_app.config["MAX_CONTENT_LENGTH"]
+    try:
+        if raw_url.startswith("data:image/"):
+            raw_bytes, name = decode_data_uri_bytes(raw_url, max_bytes=max_bytes)
+        else:
+            raw_bytes, name = fetch_image_bytes_from_url(raw_url, max_bytes=max_bytes)
+
+        clean_bytes, output_fmt, width, height = normalize_image_bytes_to_clean_payload(
+            raw_bytes, max_bytes=max_bytes
+        )
+    except ImageValidationError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+    mime_type = FORMAT_TO_MIME[output_fmt]
+    safe_ext = FORMAT_TO_EXT[output_fmt]
+    base_name = os.path.splitext(name)[0] or "web_leaf"
+    filename = f"{base_name}.{safe_ext}"
+    b64 = base64.b64encode(clean_bytes).decode("ascii")
+    return jsonify(
+        {
+            "ok": True,
+            "filename": filename,
+            "mime_type": mime_type,
+            "width": width,
+            "height": height,
+            "size_bytes": len(clean_bytes),
+            "data_url": f"data:{mime_type};base64,{b64}",
+        }
+    )
+
+
 @detection_bp.route("/api/detect", methods=["POST"])
 @login_required
 def api_detect():
     """REST API endpoint returning JSON plant disease inference results."""
     file_storage = request.files.get("leaf_image")
+    image_url = request.form.get("image_url", "").strip()
     selected_crop = request.form.get("selected_crop", "").strip()
     try:
-        detection, pred = _run_detection_pipeline(file_storage, selected_crop=selected_crop)
+        detection, pred = _run_detection_pipeline(
+            file_storage, selected_crop=selected_crop, image_url=image_url
+        )
     except ImageValidationError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
 
@@ -229,9 +337,23 @@ def view_result(detection_code: str):
         if d_match and d_match not in candidate_diseases:
             candidate_diseases.append(d_match)
 
-    visual_analysis = {}
-    if detection.uploaded_image and os.path.exists(detection.uploaded_image.file_path):
-        visual_analysis = analyze_leaf_visual_pathology(detection.uploaded_image.file_path)
+    is_testing = bool(current_app.config.get("TESTING", False))
+    visual_analysis = build_detection_visual_context(detection, fetch_live=not is_testing)
+
+    online_data = None
+    if not is_testing:
+        top0 = detection.top_predictions[0] if detection.top_predictions else {}
+        bot_species = (top0.get("botanical_species") or "").strip()
+        if detection.disease and detection.disease.plant:
+            bot_species = detection.disease.plant.scientific_name or bot_species
+        sci_pathogen = detection.disease.scientific_name if detection.disease and detection.disease.scientific_name else ""
+        online_data = fetch_realtime_online_agronomy(
+            plant_name=detection.predicted_plant_name,
+            disease_name=detection.predicted_disease_name,
+            botanical_species=bot_species,
+            scientific_pathogen=sci_pathogen,
+            is_healthy=(detection.health_status == "Healthy"),
+        )
 
     prevention_plan = build_prevention_plan(
         disease=detection.disease, visual_analysis=visual_analysis
@@ -246,6 +368,7 @@ def view_result(detection_code: str):
         candidate_diseases=candidate_diseases,
         visual_analysis=visual_analysis,
         prevention_plan=prevention_plan,
+        online_data=online_data,
     )
 
 
@@ -263,18 +386,9 @@ def reanalyze_with_crop(detection_code: str):
         return redirect(url_for("detection.view_result", detection_code=detection_code))
 
     available_labels = [d.class_label for d in Disease.query.all()]
-    pred = predictor.predict(
+    pred = _predict_with_app_config(
         image_path=detection.uploaded_image.file_path,
-        model_path=current_app.config["MODEL_PATH"],
-        class_index_path=current_app.config["CLASS_INDEX_PATH"],
-        confidence_threshold=current_app.config["CONFIDENCE_THRESHOLD"],
-        unsupported_threshold=current_app.config["UNSUPPORTED_THRESHOLD"],
-        demo_mode=bool(current_app.config.get("DEMO_MODE", False)),
         available_labels=available_labels,
-        onnx_model_path=current_app.config.get("ONNX_MODEL_PATH"),
-        cropguard_onnx_path=current_app.config.get("CROPGUARD_ONNX_PATH"),
-        banana_onnx_path=current_app.config.get("BANANA_ONNX_PATH"),
-        banana_classes_path=current_app.config.get("BANANA_CLASSES_PATH"),
         selected_crop=selected_crop,
     )
 

@@ -4,10 +4,16 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import os
 import re
-from typing import List, Optional, Tuple
+import time
+from typing import Dict, List, Optional, Tuple
 import requests
 
+from ml.preprocess import analyze_leaf_visual_pathology
 from models.disease import Disease, Plant
+
+_LIVE_PATHOLOGY_CACHE: Dict[str, Tuple[float, Optional[dict]]] = {}
+_ONLINE_AGRONOMY_CACHE: Dict[str, Tuple[float, Optional[dict]]] = {}
+_LIVE_CACHE_TTL_SEC = 1800
 
 
 STOP_WORDS = {
@@ -285,7 +291,27 @@ def answer_plant_question(question: str, force_web: bool = False) -> LiveAnswerR
     for ws in web_sources[:2]:
         context_snippets.append(f"[{ws.provider}: {ws.title}] {ws.summary}")
 
-    llm_answer = _fetch_gemini_optional(clean_q, "\n".join(context_snippets)) if context_snippets else None
+    from utils.vision_api import ask_vision_chat_text, get_live_vision_config
+
+    cfg_obj = {}
+    try:
+        from flask import current_app
+
+        cfg_obj = current_app.config
+    except RuntimeError:
+        pass
+    vis_key, vis_url, vis_model = get_live_vision_config(cfg_obj)
+    llm_answer = None
+    if vis_key:
+        llm_answer = ask_vision_chat_text(
+            clean_q,
+            "\n".join(context_snippets) if context_snippets else f"Plant health question: {clean_q}",
+            api_key=vis_key,
+            base_url=vis_url,
+            model=vis_model,
+        )
+    if not llm_answer and context_snippets:
+        llm_answer = _fetch_gemini_optional(clean_q, "\n".join(context_snippets))
 
     if llm_answer:
         synthesized = llm_answer
@@ -320,3 +346,187 @@ def answer_plant_question(question: str, force_web: bool = False) -> LiveAnswerR
         used_realtime_web=used_web,
         error_note=error_note,
     )
+
+
+def _lookup_live_pathology_cached(query: str) -> Optional[dict]:
+    """Fetch and briefly cache Wikipedia/DuckDuckGo pathology summaries for uploaded leaves."""
+    key = query.strip().lower()
+    if not key:
+        return None
+    now = time.time()
+    cached = _LIVE_PATHOLOGY_CACHE.get(key)
+    if cached and (now - cached[0]) < _LIVE_CACHE_TTL_SEC:
+        return cached[1]
+
+    sources = _fetch_wikipedia_sources(key, timeout=4.0)
+    if not sources:
+        sources = _fetch_duckduckgo_instant(key, timeout=4.0)
+
+    payload = (
+        {
+            "live_title": sources[0].title,
+            "live_summary": sources[0].summary,
+            "live_url": sources[0].url,
+        }
+        if sources
+        else None
+    )
+    _LIVE_PATHOLOGY_CACHE[key] = (now, payload)
+    return payload
+
+
+def build_detection_visual_context(detection, fetch_live: bool = True) -> dict:
+    """Build pixel-morphology and optional live-web pathology analysis for a DetectionHistory row."""
+    if not detection or not detection.uploaded_image:
+        return {}
+    file_path = detection.uploaded_image.file_path
+    if not file_path or not os.path.exists(file_path):
+        return {}
+
+    top0 = detection.top_predictions[0] if detection.top_predictions else {}
+    detected_crop = (top0.get("detected_crop") or "").strip()
+    if not detected_crop and detection.predicted_plant_name and "unsupported" not in detection.predicted_plant_name.lower():
+        detected_crop = detection.predicted_plant_name.split("(")[0].strip()
+
+    ctx = {
+        "detected_plant": detected_crop,
+        "detected_species": (top0.get("botanical_species") or "").strip(),
+        "segformer_label": (top0.get("segformer_label") or "").strip(),
+    }
+    visual = analyze_leaf_visual_pathology(file_path, botanical_context=ctx)
+
+    va = top0.get("vision_analysis")
+    if isinstance(va, dict) and va.get("plant_name"):
+        sci_part = f" ({va['scientific_name']})" if va.get("scientific_name") else ""
+        path_part = f" — Causal agent: {va['scientific_pathogen']}" if va.get("scientific_pathogen") else ""
+        visual["vision_provider"] = va.get("provider", "VISION AI")
+        visual["vision_model"] = va.get("model", "")
+        visual["disease_category"] = va.get("disease_category", "")
+        visual["severity"] = va.get("severity", "")
+        if va.get("description"):
+            visual["description"] = va["description"]
+        if va.get("symptoms"):
+            visual["symptoms"] = va["symptoms"]
+        if va.get("causes"):
+            visual["causes"] = va["causes"]
+        if va.get("impact"):
+            visual["impact"] = va["impact"]
+        if va.get("care_steps"):
+            visual["care_steps"] = va["care_steps"]
+        if va.get("prevention"):
+            visual["prevention"] = va["prevention"]
+        visual["possible_identification"] = (
+            f"{va['plant_name']}{sci_part} — {va.get('disease_name', 'Condition')}{path_part}"
+        )
+        return visual
+
+    if fetch_live and visual and detection.disease is None:
+        syndrome = visual.get("syndrome", "leaf disease")
+        sf_lbl = ctx["segformer_label"]
+        if sf_lbl and detected_crop and detected_crop.lower() in sf_lbl.lower():
+            live_query = sf_lbl
+        elif detected_crop.lower() == "rose" and "spot" in syndrome:
+            live_query = "Rose black spot Diplocarpon rosae"
+        elif detected_crop:
+            live_query = f"{detected_crop} {syndrome}"
+        elif sf_lbl:
+            live_query = f"{sf_lbl} leaf disease"
+        else:
+            live_query = f"plant leaf {syndrome}"
+
+        live_info = _lookup_live_pathology_cached(live_query)
+        if live_info:
+            ctx.update(live_info)
+            visual = analyze_leaf_visual_pathology(file_path, botanical_context=ctx)
+
+    return visual
+
+
+def fetch_realtime_online_agronomy(
+    plant_name: str,
+    disease_name: str,
+    botanical_species: str = "",
+    scientific_pathogen: str = "",
+    is_healthy: bool = False,
+) -> Optional[dict]:
+    """Fetch real-time online botanical taxonomy/photo (iNaturalist) and Wikipedia pathology summary."""
+    clean_plant = (plant_name or "").split("(")[0].strip()
+    if not clean_plant or "unsupported" in clean_plant.lower():
+        return None
+
+    cache_key = f"{clean_plant}|{disease_name}|{botanical_species}".lower()
+    now = time.time()
+    cached = _ONLINE_AGRONOMY_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _LIVE_CACHE_TTL_SEC:
+        return cached[1]
+
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    taxon_info: dict = {}
+
+    # 1. iNaturalist Public Taxa API (free, no key required)
+    taxon_query = (botanical_species or clean_plant).strip()
+    try:
+        r_inat = requests.get(
+            "https://api.inaturalist.org/v1/taxa",
+            params={"q": taxon_query, "per_page": 1, "is_active": "true"},
+            headers=headers,
+            timeout=4.5,
+        )
+        if r_inat.status_code == 200:
+            results = r_inat.json().get("results", [])
+            if not results and botanical_species and botanical_species.lower() != clean_plant.lower():
+                r_inat2 = requests.get(
+                    "https://api.inaturalist.org/v1/taxa",
+                    params={"q": clean_plant, "per_page": 1, "is_active": "true"},
+                    headers=headers,
+                    timeout=4.5,
+                )
+                if r_inat2.status_code == 200:
+                    results = r_inat2.json().get("results", [])
+            if results:
+                t = results[0]
+                photo = t.get("default_photo") or {}
+                taxon_info = {
+                    "scientific_name": t.get("name") or taxon_query,
+                    "common_name": (t.get("preferred_common_name") or clean_plant).title(),
+                    "rank": (t.get("rank") or "species").title(),
+                    "observations_count": t.get("observations_count") or 0,
+                    "photo_url": photo.get("medium_url") or photo.get("square_url") or "",
+                    "photo_attribution": photo.get("attribution") or "",
+                    "inat_url": f"https://www.inaturalist.org/taxa/{t.get('id')}" if t.get("id") else "",
+                    "taxon_wiki_url": t.get("wikipedia_url") or "",
+                }
+    except requests.RequestException:
+        pass
+
+    # 2. Wikipedia Live REST / Search API for real-time disease/plant guide
+    wiki_queries = []
+    if scientific_pathogen:
+        wiki_queries.append(scientific_pathogen)
+    if not is_healthy and disease_name and "uncertain" not in disease_name.lower():
+        clean_dis = disease_name.split("(")[0].strip()
+        wiki_queries.append(clean_dis if clean_plant.lower() in clean_dis.lower() else f"{clean_plant} {clean_dis}")
+    wiki_queries.append(f"{clean_plant} plant")
+
+    web_sources: List[WebSourceResult] = []
+    for wq in wiki_queries:
+        web_sources = _fetch_wikipedia_sources(wq, timeout=4.5)
+        if web_sources:
+            break
+    if not web_sources:
+        web_sources = _fetch_duckduckgo_instant(wiki_queries[0], timeout=4.0)
+
+    if not taxon_info and not web_sources:
+        _ONLINE_AGRONOMY_CACHE[cache_key] = (now, None)
+        return None
+
+    payload = {
+        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "taxon": taxon_info,
+        "wiki_sources": [
+            {"title": ws.title, "summary": ws.summary, "url": ws.url, "provider": ws.provider}
+            for ws in web_sources[:2]
+        ],
+    }
+    _ONLINE_AGRONOMY_CACHE[cache_key] = (now, payload)
+    return payload
